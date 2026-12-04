@@ -119,12 +119,30 @@ function show(id) {
   $('game').classList.toggle('on', id === 'game');
   $('pad').classList.toggle('on', id === 'game' && matchMedia('(pointer:coarse)').matches || id === 'game' && 'ontouchstart' in window);
 }
+let ws = null, wsOpened = false, usingSse = false, closing = false;
+function handleMsg(data) { S = JSON.parse(data); snapAt = performance.now(); onState(); }
+function startSse() {
+  usingSse = true;
+  if (es) es.close();
+  es = new EventSource('/api/cars/' + code + '/stream?playerId=' + me);
+  es.onmessage = (e) => handleMsg(e.data);
+}
+function connectWs() {
+  try {
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/cars/' + code + '/ws?playerId=' + me);
+  } catch (e) { startSse(); return; }
+  const opener = setTimeout(() => { if (!wsOpened && !usingSse) { try { ws.close(); } catch (e) {} startSse(); } }, 3500);
+  ws.onopen = () => { wsOpened = true; clearTimeout(opener); };
+  ws.onmessage = (e) => handleMsg(e.data);
+  ws.onclose = () => { clearTimeout(opener); if (closing || usingSse) return; if (!wsOpened) startSse(); else setTimeout(connectWs, 800); };
+}
 function enter(c, pid) {
   code = c; me = pid;
   sessionStorage.setItem('cars', JSON.stringify({ code, me }));
+  closing = false; usingSse = false; wsOpened = false;
   if (es) es.close();
-  es = new EventSource('/api/cars/' + code + '/stream?playerId=' + me);
-  es.onmessage = (e) => { S = JSON.parse(e.data); snapAt = performance.now(); onState(); };
+  if (ws) { closing = true; try { ws.close(); } catch (e) {} closing = false; }
+  connectWs();
 }
 $('create').onclick = async () => {
   try { const j = await api('', { name: $('name').value }); enter(j.code, j.playerId); } catch (e) { $('homeErr').textContent = e.message; }
@@ -159,6 +177,8 @@ function onState() {
     if (lastPhase === 'lobby' || lastPhase === '') { show('game'); resize(); }
     if (S.phase === 'finished') showResults(); else $('results').classList.remove('on');
   }
+  if (S.phase === 'playing' && lastPhase !== 'playing' && you) { L.x = you.x; L.y = you.y; L.a = you.a; L.v = 0; L.steer = 0; L.on = true; }
+  if (S.phase !== 'playing') L.on = false;
   lastPhase = S.phase;
   for (const p of S.players) if (!render.has(p.id)) render.set(p.id, { x: p.x, y: p.y, a: p.a });
 }
@@ -180,15 +200,36 @@ function recompute() {
   input.throttle = (keys.ArrowUp || keys.w || keys.pG ? 1 : 0) - (keys.ArrowDown || keys.s || keys.pB ? 1 : 0);
   sendInput();
 }
-function sendInput(force) {
-  const k = input.steer + ',' + input.throttle;
-  if (!force && k === lastSent) return;
-  lastSent = k;
-  if (code && me) api('/' + code + '/input', { playerId: me, steer: input.steer, throttle: input.throttle }).catch(() => {});
-}
+function sendInput() {} // controls run on this device; see sendPos
 addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; keys[e.key] = true; if (e.key.startsWith('Arrow')) e.preventDefault(); recompute(); });
 addEventListener('keyup', (e) => { keys[e.key] = false; recompute(); });
-setInterval(() => { if (S && S.phase === 'playing') sendInput(true); }, 400);
+// ---- local driving: this device drives its own car, so controls are instant ----
+const STATS = { mercedes: [330, 260, 2.6], bmw: [345, 270, 2.8], audi: [335, 265, 2.7], porsche: [360, 290, 2.9], lamborghini: [385, 320, 2.4], toyota: [300, 240, 3.1] };
+const BLD = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) BLD.push([ROADS[i] + HALF, ROADS[j] + HALF, ROADS[i + 1] - ROADS[i] - 2 * HALF, ROADS[j + 1] - ROADS[j] - 2 * HALF]);
+const CR = 20, LO = ROADS[0] - HALF + CR, HI = ROADS[3] + HALF - CR;
+const L = { x: 0, y: 0, a: 0, v: 0, steer: 0, on: false, bump: 0 };
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function hitB(x, y) { for (const b of BLD) if (x > b[0] - CR && x < b[0] + b[2] + CR && y > b[1] - CR && y < b[1] + b[3] + CR) return true; return false; }
+function simLocal(dt, type) {
+  const [maxV, acc, turn] = STATS[type] || STATS.mercedes;
+  L.steer += (input.steer - L.steer) * Math.min(1, dt * 9);
+  if (input.throttle !== 0) L.v += input.throttle * acc * dt * (input.throttle < 0 && L.v > 0 ? 1.8 : 1);
+  else L.v -= L.v * Math.min(1, 1.8 * dt);
+  L.v = clamp(L.v, -maxV * 0.4, maxV);
+  L.a += L.steer * turn * dt * clamp(L.v / 70, -1, 1);
+  const nx = clamp(L.x + Math.cos(L.a) * L.v * dt, LO, HI), ny = clamp(L.y + Math.sin(L.a) * L.v * dt, LO, HI);
+  if (hitB(nx, ny)) {
+    if (!hitB(nx, L.y)) L.x = nx; else if (!hitB(L.x, ny)) L.y = ny;
+    L.v *= -0.25;
+  } else { L.x = nx; L.y = ny; }
+}
+function sendPos() {
+  if (!S || S.phase !== 'playing' || !L.on) return;
+  const m = { t: 'pos', x: Math.round(L.x * 10) / 10, y: Math.round(L.y * 10) / 10, a: Math.round(L.a * 1000) / 1000, v: Math.round(L.v) };
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
+  else if (usingSse && !sendPos.busy) { sendPos.busy = true; api('/' + code + '/pos', Object.assign({ playerId: me }, m)).catch(() => {}).finally(() => { sendPos.busy = false; }); }
+}
+setInterval(sendPos, 50);
 for (const [id, k] of [['bL','pL'],['bR','pR'],['bG','pG'],['bB','pB']]) {
   const b = $(id);
   const on = (e) => { e.preventDefault(); keys[k] = true; b.classList.add('on'); recompute(); };
@@ -217,16 +258,19 @@ function px(x) { return x; }
 function frame(now) {
   requestAnimationFrame(frame);
   if (!S || S.phase === 'lobby' || !$('game').classList.contains('on')) return;
-  const age = Math.min(0.12, (now - snapAt) / 1000);
+  const dt = Math.min(0.05, (now - (frame.last || now)) / 1000); frame.last = now;
+  const age = Math.min(0.15, (now - snapAt) / 1000);
   const me_ = S.players.find((p) => p.id === me);
+  if (me_ && L.on && S.phase === 'playing') simLocal(dt, me_.type);
+  const kk = 1 - Math.exp(-dt * 14);
   for (const p of S.players) {
     let r = render.get(p.id); if (!r) { r = { x: p.x, y: p.y, a: p.a }; render.set(p.id, r); }
+    if (p.id === me && L.on) { r.x = L.x; r.y = L.y; r.a = L.a; continue; }
     const tx = p.x + Math.cos(p.a) * p.v * age, ty = p.y + Math.sin(p.a) * p.v * age;
-    const k = 0.5;
-    r.x += (tx - r.x) * k; r.y += (ty - r.y) * k;
+    r.x += (tx - r.x) * kk; r.y += (ty - r.y) * kk;
     let da = p.a - r.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
-    r.a += da * k;
-    if (Math.hypot(p.x - r.x, p.y - r.y) > 150) { r.x = p.x; r.y = p.y; r.a = p.a; }
+    r.a += da * kk;
+    if (Math.hypot(p.x - r.x, p.y - r.y) > 200) { r.x = p.x; r.y = p.y; r.a = p.a; }
   }
   const mr = me_ ? render.get(me) : { x: 1200, y: 1200 };
   const zoom = Math.max(0.55, Math.min(1.05, Math.min(W, H) / 560));

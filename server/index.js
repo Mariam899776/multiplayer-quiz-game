@@ -1,5 +1,6 @@
 'use strict';
 const http = require('http');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const game = require('./game');
@@ -119,7 +120,7 @@ async function handleCars(req, res, url, parts, now) {
       'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform',
       Connection: 'keep-alive', 'X-Accel-Buffering': 'no', 'Access-Control-Allow-Origin': '*',
     });
-    const client = { res, playerId };
+    const client = { playerId, push: (str) => res.write('data: ' + str + '\n\n') };
     if (!carClients.has(code)) carClients.set(code, new Set());
     carClients.get(code).add(client);
     res.write('retry: 1000\n\n');
@@ -132,6 +133,7 @@ async function handleCars(req, res, url, parts, now) {
     const body = await readBody(req);
     if (action === 'join') return send(res, 200, { code, playerId: cars.joinCars(r, body.name, now) });
     if (action === 'config') { cars.configCars(r, body.playerId, body); return send(res, 200, { ok: true }); }
+    if (action === 'pos') { cars.posCars(r, body.playerId, body.x, body.y, body.a, body.v, now); return send(res, 200, { ok: true }); }
     if (action === 'input') { cars.inputCars(r, body.playerId, body.steer, body.throttle); return send(res, 200, { ok: true }); }
     if (action === 'start') { cars.startCars(r, body.playerId, now); return send(res, 200, { ok: true }); }
   }
@@ -149,12 +151,12 @@ function startTicker() {
     last = t;
     tickCount += 1;
     for (const [code, r] of carRooms) {
-      cars.stepCars(r, dt);
+      cars.stepCars(r, dt, t);
       const set = carClients.get(code);
       if (!set || !set.size) continue;
       if (r.phase !== 'playing' && tickCount % 6 !== 0) continue;
       for (const c of set) {
-        try { c.res.write('data: ' + JSON.stringify(cars.viewCars(r, c.playerId)) + '\n\n'); } catch (e) { set.delete(c); }
+        try { c.push(JSON.stringify(cars.viewCars(r, c.playerId))); } catch (e) { set.delete(c); }
       }
     }
   }, 33);
@@ -196,9 +198,65 @@ function serveStatic(req, res, url) {
   });
 }
 
+
+// ---- minimal WebSocket (no dependencies) for the car game ----
+function wsFrame(str) {
+  const payload = Buffer.from(str);
+  const n = payload.length;
+  let head;
+  if (n < 126) head = Buffer.from([0x81, n]);
+  else if (n < 65536) { head = Buffer.alloc(4); head[0] = 0x81; head[1] = 126; head.writeUInt16BE(n, 2); }
+  else { head = Buffer.alloc(10); head[0] = 0x81; head[1] = 127; head.writeBigUInt64BE(BigInt(n), 2); }
+  return Buffer.concat([head, payload]);
+}
+
+function handleUpgrade(req, socket) {
+  const url = new URL(req.url, 'http://localhost');
+  const parts = url.pathname.split('/').filter(Boolean); // api cars CODE ws
+  const key = req.headers['sec-websocket-key'];
+  const r = parts[0] === 'api' && parts[1] === 'cars' && parts[3] === 'ws' ? carRooms.get((parts[2] || '').toUpperCase()) : null;
+  const playerId = url.searchParams.get('playerId');
+  if (!key || !r || !r.players.some((p) => p.id === playerId)) { socket.write('HTTP/1.1 404 Not Found\r\n\r\n'); return socket.destroy(); }
+  const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
+  socket.setNoDelay(true);
+  const code = r.code;
+  const client = { playerId, push: (str) => socket.write(wsFrame(str)) };
+  if (!carClients.has(code)) carClients.set(code, new Set());
+  carClients.get(code).add(client);
+  client.push(JSON.stringify(cars.viewCars(r, playerId)));
+  let buf = Buffer.alloc(0);
+  const drop = () => { const set = carClients.get(code); if (set) set.delete(client); };
+  socket.on('close', drop);
+  socket.on('error', () => { drop(); socket.destroy(); });
+  socket.on('data', (chunk) => {
+    buf = Buffer.concat([buf, chunk]);
+    while (buf.length >= 2) {
+      const op = buf[0] & 0x0f;
+      let len = buf[1] & 0x7f, off = 2;
+      if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+      else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+      const masked = (buf[1] & 0x80) !== 0;
+      if (len > 4096) { socket.destroy(); return; }
+      if (buf.length < off + (masked ? 4 : 0) + len) return;
+      let payload = buf.subarray(off + (masked ? 4 : 0), off + (masked ? 4 : 0) + len);
+      if (masked) { const m = buf.subarray(off, off + 4); payload = Buffer.from(payload.map((b, i) => b ^ m[i % 4])); }
+      buf = buf.subarray(off + (masked ? 4 : 0) + len);
+      if (op === 8) { socket.end(); return; }
+      if (op === 9) { socket.write(Buffer.concat([Buffer.from([0x8a, payload.length]), payload])); continue; }
+      if (op !== 1) continue;
+      try {
+        const m = JSON.parse(payload.toString());
+        r.touchedAt = Date.now();
+        if (m.t === 'pos') cars.posCars(r, playerId, m.x, m.y, m.a, m.v, Date.now());
+      } catch (e) { /* ignore bad frames */ }
+    }
+  });
+}
+
 function createServer() {
   startTicker();
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
@@ -209,6 +267,8 @@ function createServer() {
       return send(res, 500, { error: 'خطأ في السيرفر' });
     }
   });
+  server.on('upgrade', handleUpgrade);
+  return server;
 }
 
 if (require.main === module) {

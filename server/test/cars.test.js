@@ -91,3 +91,45 @@ test('HTTP: create, join, config, start, stream', async () => {
   assert.ok(txt.includes('Audi'));
   ac.abort(); srv.closeAllConnections(); srv.close();
 });
+
+test('client-reported position is kept and drives pickup', () => {
+  const { r, a } = room();
+  cars.startCars(r, a, 0);
+  const p = r.players[0];
+  r.passengers = [{ id: 'p1', x: 700, y: 300, dest: 1 }];
+  cars.posCars(r, a, 700, 300, 0, 200, 1000);
+  cars.stepCars(r, 1 / 30, 1100);
+  assert.equal(Math.round(p.x), 700);
+  assert.equal(p.pax.dest, 1);
+  cars.posCars(r, a, 99999, 0, 0, 0, 1200); // out of bounds is clamped
+  assert.ok(p.x < 2300);
+  cars.posCars(r, a, NaN, 0, 0, 0, 1300); // junk ignored
+  assert.ok(Number.isFinite(p.x));
+});
+
+test('WebSocket: handshake, state frame, position message', async () => {
+  const net = require('node:net');
+  const srv = createServer().listen(0);
+  const port = srv.address().port;
+  const base = 'http://localhost:' + port + '/api/cars';
+  const post = (u, b) => fetch(base + u, { method: 'POST', body: JSON.stringify(b) }).then((x) => x.json());
+  const c = await post('', { name: 'منى' });
+  await post('/' + c.code + '/start', { playerId: c.playerId });
+  const sock = net.connect(port, 'localhost');
+  let got = Buffer.alloc(0);
+  sock.on('data', (d) => { got = Buffer.concat([got, d]); });
+  sock.write('GET /api/cars/' + c.code + '/ws?playerId=' + c.playerId + ' HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n');
+  await new Promise((r) => setTimeout(r, 300));
+  assert.ok(got.toString().includes('101 Switching Protocols'));
+  assert.ok(got.toString().includes('s3pPLMBiTxaQ9kYGzzhZRbK+xOo='));
+  assert.ok(got.toString().includes('"phase":"playing"'));
+  // masked text frame with a pos message
+  const payload = Buffer.from(JSON.stringify({ t: 'pos', x: 800, y: 300, a: 0, v: 100 }));
+  const mask = Buffer.from([1, 2, 3, 4]);
+  const masked = Buffer.from(payload.map((b, i) => b ^ mask[i % 4]));
+  sock.write(Buffer.concat([Buffer.from([0x81, 0x80 | payload.length]), mask, masked]));
+  await new Promise((r) => setTimeout(r, 200));
+  const view = await fetch(base + '/' + c.code + '?playerId=' + c.playerId).then((x) => x.json());
+  assert.equal(Math.round(view.players[0].x), 800);
+  sock.destroy(); srv.closeAllConnections(); srv.close();
+});

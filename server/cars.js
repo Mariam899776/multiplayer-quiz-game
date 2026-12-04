@@ -93,6 +93,16 @@ function inputCars(room, id, steer, throttle) {
   p.throttle = clamp(Number(throttle) || 0, -1, 1);
 }
 
+// Each player's device drives its own car (instant controls) and reports where it is.
+function posCars(room, id, x, y, a, v, now = Date.now()) {
+  const p = player(room, id);
+  if (room.phase !== 'playing') return;
+  if (![x, y, a, v].every((n) => typeof n === 'number' && Number.isFinite(n))) return;
+  p.x = clamp(x, LIMIT_LO, LIMIT_HI); p.y = clamp(y, LIMIT_LO, LIMIT_HI);
+  p.a = a; p.v = clamp(v, -TYPES[p.type].maxV, TYPES[p.type].maxV + 20);
+  p.authAt = now;
+}
+
 function randomPassenger(room) {
   const horizontal = Math.random() < 0.5;
   const road = ROADS[Math.floor(Math.random() * ROADS.length)];
@@ -121,7 +131,7 @@ function startCars(room, id, now) {
   room.winnerIds = [];
   room.passengers = [];
   room.players.forEach((p, i) => {
-    Object.assign(p, { x: 380 + i * 80, y: 300 + (i % 2 ? 25 : -25), a: 0, v: 0, steer: 0, throttle: 0, score: 0, pax: null });
+    Object.assign(p, { x: 380 + i * 80, y: 300 + (i % 2 ? 25 : -25), a: 0, v: 0, steer: 0, throttle: 0, score: 0, pax: null, authAt: 0 });
   });
   fillPassengers(room);
   room.touchedAt = now || Date.now();
@@ -134,15 +144,16 @@ function hitsBuilding(x, y) {
   return false;
 }
 
-function stepCars(room, dt) {
+function stepCars(room, dt, now = Date.now()) {
   if (room.phase !== 'playing') return;
   room.timeLeft = Math.max(0, room.timeLeft - dt);
   for (const p of room.players) {
+    if (p.authAt && now - p.authAt < 1500) continue; // position comes from the player's own device
     const t = TYPES[p.type];
-    if (p.throttle !== 0) p.v += p.throttle * t.acc * dt;
+    if (p.throttle !== 0) p.v += p.throttle * t.acc * dt * (p.throttle < 0 && p.v > 0 ? 1.8 : 1);
     else p.v -= p.v * Math.min(1, 1.8 * dt);
     p.v = clamp(p.v, -t.maxV * 0.4, t.maxV);
-    p.a += p.steer * t.turn * dt * clamp(p.v / 150, -1, 1);
+    p.a += p.steer * t.turn * dt * clamp(p.v / 70, -1, 1);
     const nx = p.x + Math.cos(p.a) * p.v * dt;
     const ny = p.y + Math.sin(p.a) * p.v * dt;
     const cx = clamp(nx, LIMIT_LO, LIMIT_HI);
@@ -154,10 +165,11 @@ function stepCars(room, dt) {
       p.v *= -0.25;
     } else { p.x = cx; p.y = cy; }
   }
-  // car to car bumps
+  // car to car bumps (server-driven cars only)
   for (let i = 0; i < room.players.length; i++) {
     for (let j = i + 1; j < room.players.length; j++) {
       const a = room.players[i], b = room.players[j];
+      if ((a.authAt && now - a.authAt < 1500) || (b.authAt && now - b.authAt < 1500)) continue;
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (d > 0 && d < CAR_R * 2) {
         const push = (CAR_R * 2 - d) / 2, ux = (a.x - b.x) / d, uy = (a.y - b.y) / d;
@@ -201,6 +213,6 @@ function viewCars(room, id) {
 }
 
 module.exports = {
-  createCars, joinCars, configCars, inputCars, startCars, stepCars, viewCars,
+  createCars, joinCars, configCars, inputCars, posCars, startCars, stepCars, viewCars,
   COLORS, TYPES, BUILDINGS, LANDMARKS, ROADS, ROAD_HALF, WORLD, MAX_PLAYERS, DURATION_S,
 };

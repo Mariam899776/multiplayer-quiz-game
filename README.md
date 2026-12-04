@@ -4,7 +4,7 @@ An online quiz game for friends. One player creates a room and shares a 4-letter
 
 The app also has an online **XO (tic-tac-toe)** game: the room creator plays X (black), the guest plays O (blue), with a win counter and rematch button. The question bank includes country flag questions.
 
-There is also a real-time car game, **Friends Taxi** (`/cars/`): up to 4 friends drive Mercedes, BMW, Audi, Porsche, Lamborghini or Toyota (brand names as text only) around a city, pick up passengers and drop them at landmarks. Most deliveries in 150 seconds wins. The server runs the physics at 30 ticks per second and streams the state with Server-Sent Events. It is plain HTML canvas, served by the same Node server.
+There is also a real-time car game, **Friends Taxi** (`/cars/`): up to 4 friends drive Mercedes, BMW, Audi, Porsche, Lamborghini or Toyota (brand names as text only) around a city, pick up passengers and drop them at landmarks. Most deliveries in 150 seconds wins. The server runs the physics at 30 ticks per second and relays every car over a WebSocket (each device drives its own car so the controls are instant, with Server-Sent Events as a fallback). It is plain HTML canvas, served by the same Node server.
 
 Built with **Flutter (Dart)** for the app and a small **Node.js** server for the game rooms.
 
