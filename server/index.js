@@ -1,0 +1,111 @@
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const game = require('./game');
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+const rooms = new Map();
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json',
+  '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.wasm': 'application/wasm', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2', '.txt': 'text/plain',
+};
+
+function send(res, status, body) {
+  const data = JSON.stringify(body);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+  res.end(data);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; if (raw.length > 10000) { reject(new game.GameError('الطلب كبير')); req.destroy(); } });
+    req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { reject(new game.GameError('JSON غير صالح')); } });
+  });
+}
+
+function cleanup(now) {
+  for (const [code, room] of rooms) if (now - room.touchedAt > ROOM_TTL_MS) rooms.delete(code);
+}
+
+async function handleApi(req, res, url) {
+  const now = Date.now();
+  cleanup(now);
+  const parts = url.pathname.split('/').filter(Boolean); // api rooms [code] [action]
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
+    return res.end();
+  }
+  if (parts[1] === 'health') return send(res, 200, { ok: true, rooms: rooms.size });
+  if (parts[1] !== 'rooms') return send(res, 404, { error: 'غير موجود' });
+
+  if (parts.length === 2 && req.method === 'POST') {
+    const body = await readBody(req);
+    const code = game.makeCode(rooms);
+    const room = game.createRoom(code, body.name, now);
+    rooms.set(code, room);
+    return send(res, 200, { code, playerId: room.hostId });
+  }
+
+  const code = (parts[2] || '').toUpperCase();
+  const room = rooms.get(code);
+  if (!room) return send(res, 404, { error: 'الغرفة غير موجودة' });
+  const action = parts[3];
+
+  if (!action && req.method === 'GET') {
+    return send(res, 200, game.viewFor(room, url.searchParams.get('playerId'), now));
+  }
+  if (req.method === 'POST') {
+    const body = await readBody(req);
+    if (action === 'join') {
+      const p = game.addPlayer(room, body.name, now);
+      return send(res, 200, { code, playerId: p.id });
+    }
+    if (action === 'start') {
+      game.startGame(room, body.playerId, body.rounds, now);
+      return send(res, 200, { ok: true });
+    }
+    if (action === 'answer') {
+      game.submitAnswer(room, body.playerId, body.choice, now);
+      return send(res, 200, { ok: true });
+    }
+  }
+  return send(res, 404, { error: 'غير موجود' });
+}
+
+function serveStatic(req, res, url) {
+  let rel = decodeURIComponent(url.pathname);
+  if (rel === '/') rel = '/index.html';
+  const file = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
+  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    res.end(data);
+  });
+}
+
+function createServer() {
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    try {
+      if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+      return serveStatic(req, res, url);
+    } catch (e) {
+      if (e instanceof game.GameError) return send(res, 400, { error: e.message });
+      console.error(e);
+      return send(res, 500, { error: 'خطأ في السيرفر' });
+    }
+  });
+}
+
+if (require.main === module) {
+  const port = process.env.PORT || 3000;
+  createServer().listen(port, () => console.log('Quiz Duel server on :' + port));
+}
+
+module.exports = { createServer };
