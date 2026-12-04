@@ -33,7 +33,7 @@ function cleanName(name) {
 
 function createRoom(code, hostName, now, rnd = Math.random) {
   const name = cleanName(hostName);
-  if (!name) throw new GameError('الاسم مطلوب');
+  if (!name) throw new GameError('Name is required');
   const host = { id: 'p' + Math.floor(rnd() * 1e9).toString(36), name, score: 0 };
   return {
     code,
@@ -53,10 +53,10 @@ class GameError extends Error {}
 
 function addPlayer(room, name, now, rnd = Math.random) {
   const n = cleanName(name);
-  if (!n) throw new GameError('الاسم مطلوب');
-  if (room.phase !== 'lobby') throw new GameError('اللعبة بدأت بالفعل');
-  if (room.players.length >= MAX_PLAYERS) throw new GameError('الغرفة ممتلئة');
-  if (room.players.some((p) => p.name === n)) throw new GameError('الاسم مستخدم في الغرفة');
+  if (!n) throw new GameError('Name is required');
+  if (room.phase !== 'lobby') throw new GameError('The game has already started');
+  if (room.players.length >= MAX_PLAYERS) throw new GameError('The room is full');
+  if (room.players.some((p) => p.name === n)) throw new GameError('That name is already used in the room');
   const p = { id: 'p' + Math.floor(rnd() * 1e9).toString(36) + room.players.length, name: n, score: 0 };
   room.players.push(p);
   room.touchedAt = now;
@@ -64,9 +64,9 @@ function addPlayer(room, name, now, rnd = Math.random) {
 }
 
 function startGame(room, playerId, rounds, now, rnd = Math.random) {
-  if (room.hostId !== playerId) throw new GameError('صاحب الغرفة فقط يبدأ اللعبة');
-  if (room.phase !== 'lobby') throw new GameError('اللعبة بدأت بالفعل');
-  if (room.players.length < 2) throw new GameError('محتاجين لاعبين اثنين على الأقل');
+  if (room.hostId !== playerId) throw new GameError('Only the host can start the game');
+  if (room.phase !== 'lobby') throw new GameError('The game has already started');
+  if (room.players.length < 2) throw new GameError('At least two players are needed');
   const n = Math.max(3, Math.min(Number(rounds) || 8, QUESTIONS.length));
   room.questions = shuffle(QUESTIONS, rnd).slice(0, n);
   room.index = 0;
@@ -78,11 +78,11 @@ function startGame(room, playerId, rounds, now, rnd = Math.random) {
 
 function submitAnswer(room, playerId, choice, now) {
   tick(room, now);
-  if (room.phase !== 'question') throw new GameError('لا يوجد سؤال مفتوح');
-  if (!room.players.some((p) => p.id === playerId)) throw new GameError('لاعب غير معروف');
-  if (room.answers[playerId]) throw new GameError('أجبت بالفعل');
+  if (room.phase !== 'question') throw new GameError('There is no open question');
+  if (!room.players.some((p) => p.id === playerId)) throw new GameError('Unknown player');
+  if (room.answers[playerId]) throw new GameError('You already answered');
   const c = Number(choice);
-  if (!Number.isInteger(c) || c < 0 || c > 3) throw new GameError('اختيار غير صالح');
+  if (!Number.isInteger(c) || c < 0 || c > 3) throw new GameError('Invalid choice');
   room.answers[playerId] = { choice: c, at: now };
   room.touchedAt = now;
   tick(room, now);

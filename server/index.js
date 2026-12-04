@@ -42,8 +42,8 @@ function send(res, status, body) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 10000) { reject(new game.GameError('الطلب كبير')); req.destroy(); } });
-    req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { reject(new game.GameError('JSON غير صالح')); } });
+    req.on('data', (c) => { raw += c; if (raw.length > 10000) { reject(new game.GameError('Request too large')); req.destroy(); } });
+    req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { reject(new game.GameError('Invalid JSON')); } });
   });
 }
 
@@ -64,7 +64,7 @@ async function handleApi(req, res, url) {
   if (parts[1] === 'health') return send(res, 200, { ok: true, rooms: rooms.size });
   if (parts[1] === 'cars') return handleCars(req, res, url, parts, now);
   if (parts[1] === 'xo') return handleXo(req, res, url, parts, now);
-  if (parts[1] !== 'rooms') return send(res, 404, { error: 'غير موجود' });
+  if (parts[1] !== 'rooms') return send(res, 404, { error: 'Not found' });
 
   if (parts.length === 2 && req.method === 'POST') {
     const body = await readBody(req);
@@ -76,7 +76,7 @@ async function handleApi(req, res, url) {
 
   const code = (parts[2] || '').toUpperCase();
   const room = rooms.get(code);
-  if (!room) return send(res, 404, { error: 'الغرفة غير موجودة' });
+  if (!room) return send(res, 404, { error: 'Room not found' });
   const action = parts[3];
 
   if (!action && req.method === 'GET') {
@@ -97,7 +97,7 @@ async function handleApi(req, res, url) {
       return send(res, 200, { ok: true });
     }
   }
-  return send(res, 404, { error: 'غير موجود' });
+  return send(res, 404, { error: 'Not found' });
 }
 
 
@@ -173,7 +173,7 @@ async function handleXo(req, res, url, parts, now) {
   }
   const code = (parts[2] || '').toUpperCase();
   const g = xoRooms.get(code);
-  if (!g) return send(res, 404, { error: 'الغرفة غير موجودة' });
+  if (!g) return send(res, 404, { error: 'Room not found' });
   const action = parts[3];
   if (!action && req.method === 'GET') return send(res, 200, xo.viewXo(g, url.searchParams.get('playerId')));
   if (req.method === 'POST') {
@@ -182,7 +182,7 @@ async function handleXo(req, res, url, parts, now) {
     if (action === 'move') { xo.moveXo(g, body.playerId, body.cell, now); return send(res, 200, { ok: true }); }
     if (action === 'rematch') { xo.rematchXo(g, body.playerId, now); return send(res, 200, { ok: true }); }
   }
-  return send(res, 404, { error: 'غير موجود' });
+  return send(res, 404, { error: 'Not found' });
 }
 
 function serveStatic(req, res, url) {
@@ -264,7 +264,7 @@ function createServer() {
     } catch (e) {
       if (e instanceof game.GameError) return send(res, 400, { error: e.message });
       console.error(e);
-      return send(res, 500, { error: 'خطأ في السيرفر' });
+      return send(res, 500, { error: 'Server error' });
     }
   });
   server.on('upgrade', handleUpgrade);

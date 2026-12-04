@@ -4,23 +4,23 @@ const xo = require('../xo');
 const { createServer } = require('../index');
 
 function room() {
-  const g = xo.createXo('ABCD', 'منى', 0);
-  const o = xo.joinXo(g, 'علي', 0);
+  const g = xo.createXo('ABCD', 'Mona', 0);
+  const o = xo.joinXo(g, 'Ali', 0);
   return { g, x: g.players.X.id, o };
 }
 
 test('X moves first, turns alternate, occupied cells rejected', () => {
   const { g, x, o } = room();
-  assert.throws(() => xo.moveXo(g, o, 0, 1), /دورك/);
+  assert.throws(() => xo.moveXo(g, o, 0, 1), /Not your turn/);
   xo.moveXo(g, x, 0, 1);
-  assert.throws(() => xo.moveXo(g, o, 0, 2), /مشغولة/);
+  assert.throws(() => xo.moveXo(g, o, 0, 2), /taken/);
   xo.moveXo(g, o, 4, 2);
   assert.deepEqual(g.board.slice(0, 5), ['X', '', '', '', 'O']);
 });
 
 test('cannot move before an opponent joins', () => {
-  const g = xo.createXo('ABCD', 'منى', 0);
-  assert.throws(() => xo.moveXo(g, g.players.X.id, 0, 1), /ليست جارية/);
+  const g = xo.createXo('ABCD', 'Mona', 0);
+  assert.throws(() => xo.moveXo(g, g.players.X.id, 0, 1), /not in progress/);
 });
 
 test('row win, win counter, rematch lets loser open', () => {
@@ -30,7 +30,7 @@ test('row win, win counter, rematch lets loser open', () => {
   assert.equal(g.winner, 'X');
   assert.deepEqual(g.line, [0, 1, 2]);
   assert.equal(g.players.X.wins, 1);
-  assert.throws(() => xo.moveXo(g, o, 5, 2), /ليست جارية/);
+  assert.throws(() => xo.moveXo(g, o, 5, 2), /not in progress/);
   xo.rematchXo(g, o, 3);
   assert.equal(g.turn, 'O');
   assert.equal(g.board.every((c) => c === ''), true);
@@ -55,11 +55,11 @@ test('xo over HTTP', async () => {
   const base = 'http://localhost:' + server.address().port;
   const call = async (m, p, b) => { const r = await fetch(base + p, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { s: r.status, j: await r.json() }; };
   try {
-    const c = await call('POST', '/api/xo', { name: 'منى' });
+    const c = await call('POST', '/api/xo', { name: 'Mona' });
     const code = c.j.code;
-    const j = await call('POST', `/api/xo/${code}/join`, { name: 'علي' });
+    const j = await call('POST', `/api/xo/${code}/join`, { name: 'Ali' });
     assert.equal(j.s, 200);
-    assert.equal((await call('POST', `/api/xo/${code}/join`, { name: 'سارة' })).s, 400);
+    assert.equal((await call('POST', `/api/xo/${code}/join`, { name: 'Sara' })).s, 400);
     assert.equal((await call('POST', `/api/xo/${code}/move`, { playerId: j.j.playerId, cell: 0 })).s, 400);
     assert.equal((await call('POST', `/api/xo/${code}/move`, { playerId: c.j.playerId, cell: 0 })).s, 200);
     const v = await call('GET', `/api/xo/${code}?playerId=${j.j.playerId}`);

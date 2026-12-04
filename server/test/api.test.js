@@ -12,16 +12,16 @@ test('full flow over HTTP', async () => {
   await new Promise((r) => server.listen(0, r));
   const base = 'http://localhost:' + server.address().port;
   try {
-    const created = await call(base, 'POST', '/api/rooms', { name: 'منى' });
+    const created = await call(base, 'POST', '/api/rooms', { name: 'Mona' });
     assert.equal(created.status, 200);
     const { code, playerId: host } = created.json;
     assert.match(code, /^[A-Z]{4}$/);
 
-    const joined = await call(base, 'POST', `/api/rooms/${code.toLowerCase()}/join`, { name: 'علي' });
+    const joined = await call(base, 'POST', `/api/rooms/${code.toLowerCase()}/join`, { name: 'Ali' });
     assert.equal(joined.status, 200);
     const guest = joined.json.playerId;
 
-    const dup = await call(base, 'POST', `/api/rooms/${code}/join`, { name: 'علي' });
+    const dup = await call(base, 'POST', `/api/rooms/${code}/join`, { name: 'Ali' });
     assert.equal(dup.status, 400);
 
     const early = await call(base, 'POST', `/api/rooms/${code}/start`, { playerId: guest });

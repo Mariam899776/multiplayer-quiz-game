@@ -4,7 +4,7 @@ import 'api.dart';
 import 'models.dart';
 
 const xColor = Colors.white;
-final oColor = Colors.red.shade500;
+final oColor = Colors.red.shade700;
 
 class XoHomeScreen extends StatefulWidget {
   final Api api;
@@ -21,7 +21,7 @@ class _XoHomeScreenState extends State<XoHomeScreen> {
   Future<void> _enter(Future<({String code, String playerId})> Function() action) async {
     if (name.text.trim().isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('اكتب اسمك الأول')));
+          .showSnackBar(const SnackBar(content: Text('Enter your name first')));
       return;
     }
     setState(() => busy = true);
@@ -42,7 +42,7 @@ class _XoHomeScreenState extends State<XoHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('لعبة XO'), centerTitle: true),
+      appBar: AppBar(title: const Text('XO Game'), centerTitle: true),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -55,20 +55,20 @@ class _XoHomeScreenState extends State<XoHomeScreen> {
                 const SizedBox(width: 16),
                 Text('O', style: TextStyle(fontSize: 72, fontWeight: FontWeight.bold, color: oColor)),
               ]),
-              const Text('العب مع صاحبك أونلاين، صاحب الغرفة X (أبيض) والضيف O (أحمر)',
+              const Text('Play online with a friend. The room host is X (white) and the guest is O (red)',
                   textAlign: TextAlign.center),
               const SizedBox(height: 24),
               TextField(
                 key: const Key('xoNameField'),
                 controller: name,
                 maxLength: 16,
-                decoration: const InputDecoration(labelText: 'اسمك', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Your name', border: OutlineInputBorder()),
               ),
               FilledButton.icon(
                 key: const Key('xoCreateButton'),
                 onPressed: busy ? null : () => _enter(() => widget.api.createXo(name.text.trim())),
                 icon: const Icon(Icons.add),
-                label: const Text('أنشئ غرفة'),
+                label: const Text('Create a room'),
               ),
               const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
               TextField(
@@ -77,13 +77,13 @@ class _XoHomeScreenState extends State<XoHomeScreen> {
                 maxLength: 4,
                 textCapitalization: TextCapitalization.characters,
                 textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: 'كود الغرفة (4 حروف)', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Room code (4 letters)', border: OutlineInputBorder()),
               ),
               OutlinedButton.icon(
                 key: const Key('xoJoinButton'),
                 onPressed: busy ? null : () => _enter(() => widget.api.joinXo(code.text, name.text.trim())),
                 icon: const Icon(Icons.login),
-                label: const Text('ادخل الغرفة'),
+                label: const Text('Join room'),
               ),
             ],
           ),
@@ -143,13 +143,13 @@ class _XoRoomScreenState extends State<XoRoomScreen> {
   String _status(XoView v) {
     switch (v.status) {
       case 'waiting':
-        return 'مستنيين صاحبك يدخل بالكود';
+        return 'Waiting for your friend to join with the code';
       case 'won':
-        return v.winner == v.me ? '🎉 كسبت!' : 'صاحبك كسب، جرّب تاني';
+        return v.winner == v.me ? '🎉 You won!' : 'Your friend won. Try again!';
       case 'draw':
-        return 'تعادل';
+        return 'Draw';
       default:
-        return v.myTurn ? 'دورك' : 'دور صاحبك';
+        return v.myTurn ? 'Your turn' : "Your friend's turn";
     }
   }
 
@@ -157,7 +157,7 @@ class _XoRoomScreenState extends State<XoRoomScreen> {
   Widget build(BuildContext context) {
     final v = view;
     return Scaffold(
-      appBar: AppBar(title: Text('XO غرفة ${widget.code}', textDirection: TextDirection.ltr), centerTitle: true),
+      appBar: AppBar(title: Text('XO room ${widget.code}', textDirection: TextDirection.ltr), centerTitle: true),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -197,7 +197,7 @@ class _XoRoomScreenState extends State<XoRoomScreen> {
                               await _poll();
                             } catch (_) {}
                           },
-                          child: const Text('جولة جديدة'),
+                          child: const Text('New round'),
                         ),
                     ],
                   ),
@@ -219,8 +219,8 @@ class _XoRoomScreenState extends State<XoRoomScreen> {
       ),
       child: Column(children: [
         Text(mark, style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: color)),
-        Text(name + (isMe ? ' (أنت)' : ''), overflow: TextOverflow.ellipsis),
-        Text('فوز: $wins'),
+        Text(name + (isMe ? ' (you)' : ''), overflow: TextOverflow.ellipsis),
+        Text('Wins: $wins'),
       ]),
     );
   }

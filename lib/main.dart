@@ -10,7 +10,7 @@ void main() {
   runApp(QuizApp(api: Api(fromEnv.isNotEmpty ? fromEnv : Uri.base.origin)));
 }
 
-const seed = Color(0xFFE50914);
+const seed = Color(0xFFA50D16);
 
 class QuizApp extends StatelessWidget {
   final Api api;
@@ -19,14 +19,15 @@ class QuizApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'تحدي الأصحاب',
+      title: 'Quiz Duel',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
+      locale: const Locale('en'),
       builder: (context, child) =>
-          Directionality(textDirection: TextDirection.rtl, child: child!),
+          Directionality(textDirection: TextDirection.ltr, child: child!),
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark, surface: const Color(0xFF0B0B0B)).copyWith(primary: const Color(0xFFE50914), onPrimary: Colors.white),
+        colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark, surface: const Color(0xFF0B0B0B)).copyWith(primary: const Color(0xFFA50D16), onPrimary: Colors.white),
         scaffoldBackgroundColor: const Color(0xFF0B0B0B),
+        outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFE0555D), side: const BorderSide(color: Color(0xFFA50D16), width: 2))),
         appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0B0B0B), foregroundColor: Colors.white),
         useMaterial3: true,
         fontFamily: 'Roboto',
@@ -55,7 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _enter(Future<({String code, String playerId})> Function() action) async {
     if (name.text.trim().isEmpty) {
-      showError(context, 'اكتب اسمك الأول');
+      showError(context, 'Enter your name first');
       return;
     }
     setState(() => busy = true);
@@ -84,25 +85,25 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Icon(Icons.emoji_events_rounded, size: 84, color: scheme.primary),
               const SizedBox(height: 8),
-              Text('تحدي الأصحاب',
+              Text('Quiz Duel',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              const Text('أسئلة سريعة، والأسرع والأذكى يكسب',
+              const Text('Fast questions. The quickest and smartest wins',
                   textAlign: TextAlign.center),
               const SizedBox(height: 28),
               TextField(
                 key: const Key('nameField'),
                 controller: name,
                 maxLength: 16,
-                decoration: const InputDecoration(labelText: 'اسمك', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Your name', border: OutlineInputBorder()),
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
                 key: const Key('createButton'),
                 onPressed: busy ? null : () => _enter(() => widget.api.createRoom(name.text.trim())),
                 icon: const Icon(Icons.add),
-                label: const Text('أنشئ غرفة جديدة'),
+                label: const Text('Create a new room'),
               ),
               const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
               TextField(
@@ -111,14 +112,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 maxLength: 4,
                 textCapitalization: TextCapitalization.characters,
                 textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: 'كود الغرفة (4 حروف)', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Room code (4 letters)', border: OutlineInputBorder()),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 key: const Key('joinButton'),
                 onPressed: busy ? null : () => _enter(() => widget.api.joinRoom(code.text, name.text.trim())),
                 icon: const Icon(Icons.login),
-                label: const Text('ادخل الغرفة'),
+                label: const Text('Join room'),
               ),
               const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
               FilledButton.tonalIcon(
@@ -126,7 +127,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onPressed: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => XoHomeScreen(api: widget.api))),
                 icon: const Icon(Icons.grid_3x3),
-                label: const Text('العب XO مع صاحبك'),
+                label: const Text('Play XO with a friend'),
               ),
             ],
           ),
@@ -183,7 +184,7 @@ class _RoomScreenState extends State<RoomScreen> {
     final v = view;
     return Scaffold(
       appBar: AppBar(
-        title: Text('غرفة ${widget.code}', textDirection: TextDirection.ltr),
+        title: Text('Room ${widget.code}', textDirection: TextDirection.ltr),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -223,7 +224,7 @@ class _LobbyViewState extends State<LobbyView> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        const Text('ابعت الكود ده لأصحابك', textAlign: TextAlign.center),
+        const Text('Send this code to your friends', textAlign: TextAlign.center),
         const SizedBox(height: 8),
         Center(
           child: Container(
@@ -238,16 +239,16 @@ class _LobbyViewState extends State<LobbyView> {
           ),
         ),
         const SizedBox(height: 20),
-        Text('اللاعبين (${v.players.length})', style: Theme.of(context).textTheme.titleMedium),
+        Text('Players (${v.players.length})', style: Theme.of(context).textTheme.titleMedium),
         for (final p in v.players)
           ListTile(
             leading: CircleAvatar(child: Text(p.name.characters.first)),
-            title: Text(p.name + (p.id == widget.playerId ? ' (أنت)' : '')),
+            title: Text(p.name + (p.id == widget.playerId ? ' (you)' : '')),
           ),
         const SizedBox(height: 12),
         if (v.isHost) ...[
           Row(children: [
-            const Text('عدد الأسئلة'),
+            const Text('Number of questions'),
             Expanded(
               child: Slider(
                 value: rounds.toDouble(),
@@ -271,10 +272,10 @@ class _LobbyViewState extends State<LobbyView> {
                       if (context.mounted) showError(context, e);
                     }
                   },
-            child: Text(v.players.length < 2 ? 'استنى لاعب تاني على الأقل' : 'ابدأ اللعبة'),
+            child: Text(v.players.length < 2 ? 'Wait for at least one more player' : 'Start game'),
           ),
         ] else
-          const Text('مستنيين صاحب الغرفة يبدأ...', textAlign: TextAlign.center),
+          const Text('Waiting for the host to start...', textAlign: TextAlign.center),
       ],
     );
   }
@@ -300,7 +301,7 @@ class QuestionView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text('سؤال ${v.index + 1} من ${v.total}', textAlign: TextAlign.center),
+        Text('Question ${v.index + 1} of ${v.total}', textAlign: TextAlign.center),
         const SizedBox(height: 8),
         LinearProgressIndicator(value: left / total, minHeight: 8, borderRadius: BorderRadius.circular(8)),
         const SizedBox(height: 20),
@@ -318,8 +319,8 @@ class QuestionView extends StatelessWidget {
         if (!reveal)
           Text(
             v.myChoice == null
-                ? 'اختار الإجابة بسرعة، السرعة بتزود النقط'
-                : 'تم! مستنيين الباقي (${v.players.where((p) => p.answered == true).length}/${v.players.length})',
+                ? 'Pick your answer fast. Speed earns more points'
+                : 'Done! Waiting for the others (${v.players.where((p) => p.answered == true).length}/${v.players.length})',
             textAlign: TextAlign.center,
           )
         else
@@ -336,7 +337,7 @@ class QuestionView extends StatelessWidget {
         bg = Colors.green.shade900;
         icon = Icons.check_circle;
       } else if (i == view.myChoice) {
-        bg = Colors.red.shade900;
+        bg = const Color(0xFF5A0A10);
         icon = Icons.cancel;
       }
     } else if (i == view.myChoice) {
@@ -370,10 +371,10 @@ class QuestionView extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(children: [
-          const Text('الترتيب', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('Leaderboard', style: TextStyle(fontWeight: FontWeight.bold)),
           for (final p in top)
             Row(children: [
-              Expanded(child: Text(p.name + (p.id == playerId ? ' (أنت)' : ''))),
+              Expanded(child: Text(p.name + (p.id == playerId ? ' (you)' : ''))),
               Text('${p.score}'),
             ]),
         ]),
@@ -395,7 +396,7 @@ class ResultsView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text(win ? '🎉 مبروك، أنت الفايز!' : 'انتهت اللعبة',
+        Text(win ? '🎉 Congrats, you won!' : 'Game over',
             textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 16),
         for (var i = 0; i < board.length; i++)
@@ -411,7 +412,7 @@ class ResultsView extends StatelessWidget {
         FilledButton(
           key: const Key('homeButton'),
           onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
-          child: const Text('الرئيسية'),
+          child: const Text('Home'),
         ),
       ],
     );

@@ -1,4 +1,4 @@
-# Quiz Duel (تحدي الأصحاب)
+# Quiz Duel
 
 An online quiz game for friends. One player creates a room and shares a 4-letter code, friends join, and everyone answers the same questions at the same time. Correct answers score 100 points plus up to 50 for speed. The leaderboard shows after every question.
 

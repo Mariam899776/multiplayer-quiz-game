@@ -14,21 +14,21 @@
   .card{width:100%;max-width:420px}
   input{width:100%;padding:14px;font-size:17px;border:1px solid #444;border-radius:10px;background:#1a1a1a;color:#fff;margin:6px 0;text-align:left}
   button{font:inherit;cursor:pointer}
-  .btn{width:100%;height:54px;border-radius:16px;border:0;background:linear-gradient(180deg,#f0202b,#b30710);color:#fff;font-size:17px;font-weight:700;letter-spacing:.3px;margin:8px 0;box-shadow:0 4px 0 #6b0409,0 8px 16px rgba(229,9,20,.3);transition:transform .08s,box-shadow .08s}
-  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #6b0409}
-  .btn.alt{background:#151515;color:#ff4d57;border:2px solid #e50914;box-shadow:0 4px 0 #3a0a0d}
+  .btn{width:100%;height:54px;border-radius:16px;border:0;background:linear-gradient(180deg,#b3121c,#7a0a11);color:#fff;font-size:17px;font-weight:700;letter-spacing:.3px;margin:8px 0;box-shadow:0 4px 0 #450509,0 8px 16px rgba(165,13,22,.3);transition:transform .08s,box-shadow .08s}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #450509}
+  .btn.alt{background:#151515;color:#e0555d;border:2px solid #a50d16;box-shadow:0 4px 0 #2e0407}
   .btn:disabled{opacity:.5}
   .err{color:#ff6b6b;min-height:20px;font-size:14px}
-  .back{align-self:flex-start;color:#ff4d57;text-decoration:none;margin-bottom:6px}
+  .back{align-self:flex-start;color:#e0555d;text-decoration:none;margin-bottom:6px}
   .swatches{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
   .sw{width:44px;height:44px;border-radius:50%;border:3px solid #0b0b0b;box-shadow:0 0 0 2px #555}
-  .sw.sel{box-shadow:0 0 0 4px #e50914}
+  .sw.sel{box-shadow:0 0 0 4px #a50d16}
   .types{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}
   .ty{height:48px;padding:0 4px;border:2px solid #333;border-radius:14px;background:#171717;font-size:15px;font-weight:600;color:#ddd}
-  .ty.sel{border-color:#e50914;background:#3a0a0d;color:#fff}
+  .ty.sel{border-color:#a50d16;background:#2e0407;color:#fff}
   .pl{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#171717;border:1px solid #333;border-radius:10px;margin:6px 0}
   .dot{width:18px;height:18px;border-radius:50%;border:1px solid #888}
-  .code{font-size:34px;letter-spacing:6px;font-weight:700;text-align:center;direction:ltr;color:#ff4d57}
+  .code{font-size:34px;letter-spacing:6px;font-weight:700;text-align:center;direction:ltr;color:#e0555d}
   #game{position:absolute;inset:0;display:none}
   #game.on{display:block}
   canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -43,11 +43,11 @@
   .pb svg{width:30px;height:30px;fill:#fff}
   .pb.steer{width:88px;height:88px;border-radius:26px;background:rgba(24,24,40,.62)}
   .pb.gas{width:104px;height:104px;border-radius:30px;background:linear-gradient(180deg,#38d46b,#14a043)}
-  .pb.brake{width:84px;height:84px;border-radius:26px;background:linear-gradient(180deg,#ff6b5e,#d4372b)}
+  .pb.brake{width:84px;height:84px;border-radius:26px;background:linear-gradient(180deg,#c7313a,#8f1219)}
   .pb.on{transform:scale(.93);filter:brightness(1.25)}
   #results{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}
   #results.on{display:flex}
-  #results .card{background:#141414;color:#fff;border:2px solid #e50914;border-radius:18px;padding:18px;max-width:340px}
+  #results .card{background:#141414;color:#fff;border:2px solid #a50d16;border-radius:18px;padding:18px;max-width:340px}
 </style>
 </head>
 <body>
@@ -291,7 +291,7 @@ function frame(now) {
   }
   ctx.setLineDash([]);
   // buildings
-  const cols = ['#5a1014', '#3a3a3f', '#7a1219', '#2f2f33', '#66141a', '#47474d'];
+  const cols = ['#3d080c', '#3a3a3f', '#520a0f', '#2f2f33', '#470b10', '#47474d'];
   let bi = 0;
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
     const x = ROADS[i] + HALF, y = ROADS[j] + HALF, w = ROADS[i + 1] - ROADS[i] - 2 * HALF, h = ROADS[j + 1] - ROADS[j] - 2 * HALF;

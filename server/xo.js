@@ -13,7 +13,7 @@ function winnerOf(board) {
 
 function createXo(code, name, now, rnd = Math.random) {
   const n = cleanName(name);
-  if (!n) throw new GameError('الاسم مطلوب');
+  if (!n) throw new GameError('Name is required');
   const id = 'x' + Math.floor(rnd() * 1e9).toString(36);
   return {
     code, board: Array(9).fill(''), turn: 'X', status: 'waiting', // waiting | playing | won | draw
@@ -24,9 +24,9 @@ function createXo(code, name, now, rnd = Math.random) {
 
 function joinXo(g, name, now, rnd = Math.random) {
   const n = cleanName(name);
-  if (!n) throw new GameError('الاسم مطلوب');
-  if (g.players.O) throw new GameError('الغرفة ممتلئة');
-  if (g.players.X.name === n) throw new GameError('الاسم مستخدم في الغرفة');
+  if (!n) throw new GameError('Name is required');
+  if (g.players.O) throw new GameError('The room is full');
+  if (g.players.X.name === n) throw new GameError('That name is already used in the room');
   g.players.O = { id: 'x' + Math.floor(rnd() * 1e9).toString(36) + 'o', name: n, wins: 0 };
   g.status = 'playing';
   g.touchedAt = now;
@@ -41,12 +41,12 @@ function markOf(g, playerId) {
 
 function moveXo(g, playerId, cell, now) {
   const mark = markOf(g, playerId);
-  if (!mark) throw new GameError('لاعب غير معروف');
-  if (g.status !== 'playing') throw new GameError('اللعبة ليست جارية');
-  if (g.turn !== mark) throw new GameError('مش دورك');
+  if (!mark) throw new GameError('Unknown player');
+  if (g.status !== 'playing') throw new GameError('The game is not in progress');
+  if (g.turn !== mark) throw new GameError('Not your turn');
   const c = Number(cell);
-  if (!Number.isInteger(c) || c < 0 || c > 8) throw new GameError('خانة غير صالحة');
-  if (g.board[c]) throw new GameError('الخانة مشغولة');
+  if (!Number.isInteger(c) || c < 0 || c > 8) throw new GameError('Invalid square');
+  if (g.board[c]) throw new GameError('That square is taken');
   g.board[c] = mark;
   const w = winnerOf(g.board);
   if (w) {
@@ -61,8 +61,8 @@ function moveXo(g, playerId, cell, now) {
 
 // Either player can start another round; the loser (or O after a draw) opens, to keep it fair.
 function rematchXo(g, playerId, now) {
-  if (!markOf(g, playerId)) throw new GameError('لاعب غير معروف');
-  if (g.status !== 'won' && g.status !== 'draw') throw new GameError('الجولة لسه شغالة');
+  if (!markOf(g, playerId)) throw new GameError('Unknown player');
+  if (g.status !== 'won' && g.status !== 'draw') throw new GameError('The round is still in progress');
   const next = g.status === 'won' ? (g.winner === 'X' ? 'O' : 'X') : (g.turn === 'X' ? 'O' : 'X');
   g.board = Array(9).fill('');
   g.turn = next; g.status = 'playing'; g.winner = null; g.line = null;

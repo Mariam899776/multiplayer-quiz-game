@@ -4,20 +4,20 @@ const cars = require('../cars');
 const { createServer } = require('../index');
 
 function room() {
-  const r = cars.createCars('ABCD', 'منى', 0);
-  const b = cars.joinCars(r, 'علي', 0);
-  const c = cars.joinCars(r, 'سارة', 0);
+  const r = cars.createCars('ABCD', 'Mona', 0);
+  const b = cars.joinCars(r, 'Ali', 0);
+  const c = cars.joinCars(r, 'Sara', 0);
   return { r, a: r.hostId, b, c };
 }
 
 test('max 4 players, only host starts', () => {
   const { r, b } = room();
-  cars.joinCars(r, 'رابع', 0);
-  assert.throws(() => cars.joinCars(r, 'خامس', 0), /full/);
+  cars.joinCars(r, 'Fourth', 0);
+  assert.throws(() => cars.joinCars(r, 'Fifth', 0), /full/);
   assert.throws(() => cars.startCars(r, b, 0), /Only the host/);
   cars.startCars(r, r.hostId, 0);
   assert.equal(r.phase, 'playing');
-  assert.throws(() => cars.joinCars(r, 'متأخر', 0), /already started/);
+  assert.throws(() => cars.joinCars(r, 'Late', 0), /already started/);
 });
 
 test('color and car type can change, bad values rejected', () => {
@@ -79,8 +79,8 @@ test('HTTP: create, join, config, start, stream', async () => {
   const srv = createServer().listen(0);
   const base = 'http://localhost:' + srv.address().port + '/api/cars';
   const post = (u, b) => fetch(base + u, { method: 'POST', body: JSON.stringify(b) }).then((x) => x.json());
-  const c = await post('', { name: 'منى' });
-  const j = await post('/' + c.code + '/join', { name: 'علي' });
+  const c = await post('', { name: 'Mona' });
+  const j = await post('/' + c.code + '/join', { name: 'Ali' });
   await post('/' + c.code + '/config', { playerId: j.playerId, color: '#43a047', type: 'audi' });
   await post('/' + c.code + '/start', { playerId: c.playerId });
   const ac = new AbortController();
@@ -113,7 +113,7 @@ test('WebSocket: handshake, state frame, position message', async () => {
   const port = srv.address().port;
   const base = 'http://localhost:' + port + '/api/cars';
   const post = (u, b) => fetch(base + u, { method: 'POST', body: JSON.stringify(b) }).then((x) => x.json());
-  const c = await post('', { name: 'منى' });
+  const c = await post('', { name: 'Mona' });
   await post('/' + c.code + '/start', { playerId: c.playerId });
   const sock = net.connect(port, 'localhost');
   let got = Buffer.alloc(0);

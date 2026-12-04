@@ -26,10 +26,10 @@ class Api {
           ? await _client.get(uri)
           : await _client.post(uri, headers: headers, body: jsonEncode(body ?? {}));
     } catch (_) {
-      throw ApiException('تعذر الاتصال بالسيرفر');
+      throw ApiException('Could not reach the server');
     }
     final data = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-    if (r.statusCode >= 400) throw ApiException(data['error'] ?? 'حدث خطأ');
+    if (r.statusCode >= 400) throw ApiException(data['error'] ?? 'Something went wrong');
     return data;
   }
 
