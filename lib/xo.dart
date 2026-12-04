@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'models.dart';
 
-const xColor = Colors.black;
-final oColor = Colors.blue.shade700;
+const xColor = Colors.white;
+final oColor = Colors.red.shade500;
 
 class XoHomeScreen extends StatefulWidget {
   final Api api;
@@ -55,7 +55,7 @@ class _XoHomeScreenState extends State<XoHomeScreen> {
                 const SizedBox(width: 16),
                 Text('O', style: TextStyle(fontSize: 72, fontWeight: FontWeight.bold, color: oColor)),
               ]),
-              const Text('العب مع صاحبك أونلاين، صاحب الغرفة X (أسود) والضيف O (أزرق)',
+              const Text('العب مع صاحبك أونلاين، صاحب الغرفة X (أبيض) والضيف O (أحمر)',
                   textAlign: TextAlign.center),
               const SizedBox(height: 24),
               TextField(
@@ -214,7 +214,7 @@ class _XoRoomScreenState extends State<XoRoomScreen> {
       margin: const EdgeInsets.symmetric(horizontal: 4),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        border: Border.all(color: active ? color : Colors.grey.shade300, width: active ? 3 : 1),
+        border: Border.all(color: active ? color : Colors.grey.shade700, width: active ? 3 : 1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(children: [
@@ -235,9 +235,9 @@ class _XoRoomScreenState extends State<XoRoomScreen> {
       borderRadius: BorderRadius.circular(12),
       child: Container(
         decoration: BoxDecoration(
-          color: inLine ? color.withOpacity(0.15) : Colors.grey.shade100,
+          color: inLine ? color.withOpacity(0.15) : Colors.grey.shade900,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: inLine ? color : Colors.grey.shade300, width: inLine ? 3 : 1),
+          border: Border.all(color: inLine ? color : Colors.grey.shade700, width: inLine ? 3 : 1),
         ),
         alignment: Alignment.center,
         child: Text(mark, style: TextStyle(fontSize: 64, fontWeight: FontWeight.bold, color: color)),

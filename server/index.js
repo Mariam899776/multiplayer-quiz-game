@@ -187,7 +187,7 @@ async function handleXo(req, res, url, parts, now) {
 
 function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
-  if (rel === '/') rel = '/index.html';
+  if (rel === '/') rel = '/hub.html';
   if (rel === '/cars' || rel === '/cars/') rel = '/cars/index.html';
   const file = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }

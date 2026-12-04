@@ -10,7 +10,7 @@ void main() {
   runApp(QuizApp(api: Api(fromEnv.isNotEmpty ? fromEnv : Uri.base.origin)));
 }
 
-const seed = Color(0xFF6C4CF1);
+const seed = Color(0xFFE50914);
 
 class QuizApp extends StatelessWidget {
   final Api api;
@@ -25,11 +25,13 @@ class QuizApp extends StatelessWidget {
       builder: (context, child) =>
           Directionality(textDirection: TextDirection.rtl, child: child!),
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: seed),
+        colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark, surface: const Color(0xFF0B0B0B)).copyWith(primary: const Color(0xFFE50914), onPrimary: Colors.white),
+        scaffoldBackgroundColor: const Color(0xFF0B0B0B),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF0B0B0B), foregroundColor: Colors.white),
         useMaterial3: true,
         fontFamily: 'Roboto',
       ),
-      home: HomeScreen(api: api),
+      home: Uri.base.queryParameters['game'] == 'xo' ? XoHomeScreen(api: api) : HomeScreen(api: api),
     );
   }
 }
@@ -331,10 +333,10 @@ class QuestionView extends StatelessWidget {
     IconData? icon;
     if (reveal) {
       if (i == view.correct) {
-        bg = Colors.green.shade100;
+        bg = Colors.green.shade900;
         icon = Icons.check_circle;
       } else if (i == view.myChoice) {
-        bg = Colors.red.shade100;
+        bg = Colors.red.shade900;
         icon = Icons.cancel;
       }
     } else if (i == view.myChoice) {

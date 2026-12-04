@@ -6,29 +6,29 @@
 <title>Friends Taxi</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;background:#fdf7ff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#1d1b20;overflow:hidden;touch-action:none}
+  html,body{margin:0;height:100%;background:#0b0b0b;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#fff;overflow:hidden;touch-action:none}
   .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:20px 18px;overflow:auto;touch-action:pan-y}
   .screen.on{display:flex}
   h1{margin:24px 0 4px;font-size:28px}
-  .sub{margin:0 0 18px;color:#555}
+  .sub{margin:0 0 18px;color:#b9b9b9}
   .card{width:100%;max-width:420px}
-  input{width:100%;padding:14px;font-size:17px;border:1px solid #79747e;border-radius:6px;background:#fff;margin:6px 0;text-align:left}
+  input{width:100%;padding:14px;font-size:17px;border:1px solid #444;border-radius:10px;background:#1a1a1a;color:#fff;margin:6px 0;text-align:left}
   button{font:inherit;cursor:pointer}
-  .btn{width:100%;height:54px;border-radius:16px;border:0;background:linear-gradient(180deg,#7b61ff,#5a3fe0);color:#fff;font-size:17px;font-weight:700;letter-spacing:.3px;margin:8px 0;box-shadow:0 4px 0 #3f2ab0,0 8px 16px rgba(90,63,224,.3);transition:transform .08s,box-shadow .08s}
-  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #3f2ab0}
-  .btn.alt{background:#fff;color:#5a3fe0;border:2px solid #5a3fe0;box-shadow:0 4px 0 #cfc6f7}
+  .btn{width:100%;height:54px;border-radius:16px;border:0;background:linear-gradient(180deg,#f0202b,#b30710);color:#fff;font-size:17px;font-weight:700;letter-spacing:.3px;margin:8px 0;box-shadow:0 4px 0 #6b0409,0 8px 16px rgba(229,9,20,.3);transition:transform .08s,box-shadow .08s}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #6b0409}
+  .btn.alt{background:#151515;color:#ff4d57;border:2px solid #e50914;box-shadow:0 4px 0 #3a0a0d}
   .btn:disabled{opacity:.5}
-  .err{color:#b3261e;min-height:20px;font-size:14px}
-  .back{align-self:flex-start;color:#65558f;text-decoration:none;margin-bottom:6px}
+  .err{color:#ff6b6b;min-height:20px;font-size:14px}
+  .back{align-self:flex-start;color:#ff4d57;text-decoration:none;margin-bottom:6px}
   .swatches{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
-  .sw{width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #cfcad8}
-  .sw.sel{box-shadow:0 0 0 4px #5a3fe0}
+  .sw{width:44px;height:44px;border-radius:50%;border:3px solid #0b0b0b;box-shadow:0 0 0 2px #555}
+  .sw.sel{box-shadow:0 0 0 4px #e50914}
   .types{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}
-  .ty{height:48px;padding:0 4px;border:2px solid #e2dcee;border-radius:14px;background:#fff;font-size:15px;font-weight:600;color:#3b3550}
-  .ty.sel{border-color:#5a3fe0;background:#ece6ff;color:#3f2ab0}
-  .pl{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#fff;border:1px solid #e0dbe6;border-radius:10px;margin:6px 0}
+  .ty{height:48px;padding:0 4px;border:2px solid #333;border-radius:14px;background:#171717;font-size:15px;font-weight:600;color:#ddd}
+  .ty.sel{border-color:#e50914;background:#3a0a0d;color:#fff}
+  .pl{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#171717;border:1px solid #333;border-radius:10px;margin:6px 0}
   .dot{width:18px;height:18px;border-radius:50%;border:1px solid #888}
-  .code{font-size:34px;letter-spacing:6px;font-weight:700;text-align:center;direction:ltr;color:#65558f}
+  .code{font-size:34px;letter-spacing:6px;font-weight:700;text-align:center;direction:ltr;color:#ff4d57}
   #game{position:absolute;inset:0;display:none}
   #game.on{display:block}
   canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -47,7 +47,7 @@
   .pb.on{transform:scale(.93);filter:brightness(1.25)}
   #results{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}
   #results.on{display:flex}
-  #results .card{background:#fff;border-radius:18px;padding:18px;max-width:340px}
+  #results .card{background:#141414;color:#fff;border:2px solid #e50914;border-radius:18px;padding:18px;max-width:340px}
 </style>
 </head>
 <body>
@@ -166,7 +166,7 @@ function onState() {
     if (sig === lobbySig) { lastPhase = S.phase; return; }
     lobbySig = sig;
     $('lcode').textContent = S.code;
-    $('plist').innerHTML = S.players.map((p) => `<div class="pl"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span style="margin-inline-start:auto;direction:ltr;color:#555">${p.label}</span></div>`).join('');
+    $('plist').innerHTML = S.players.map((p) => `<div class="pl"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span style="margin-inline-start:auto;direction:ltr;color:#b9b9b9">${p.label}</span></div>`).join('');
     $('swatches').innerHTML = COLORS.map((c) => `<button class="sw ${you && you.color === c ? 'sel' : ''}" data-c="${c}" style="background:${c}"></button>`).join('');
     $('types').innerHTML = TYPES.map(([k, l]) => `<button class="ty ${you && you.type === k ? 'sel' : ''}" data-t="${k}">${l}</button>`).join('');
     $('swatches').querySelectorAll('button').forEach((b) => b.onclick = () => cfg({ color: b.dataset.c }));
@@ -275,7 +275,7 @@ function frame(now) {
   const mr = me_ ? render.get(me) : { x: 1200, y: 1200 };
   const zoom = Math.max(0.55, Math.min(1.05, Math.min(W, H) / 560));
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = '#6fae5c'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#242424'; ctx.fillRect(0, 0, W, H);
   ctx.save();
   ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-mr.x, -mr.y);
   // roads
@@ -291,13 +291,13 @@ function frame(now) {
   }
   ctx.setLineDash([]);
   // buildings
-  const cols = ['#b9a99a', '#9fb4c7', '#c7a9a9', '#a9c7b3', '#c9c18f', '#b3a9c7'];
+  const cols = ['#5a1014', '#3a3a3f', '#7a1219', '#2f2f33', '#66141a', '#47474d'];
   let bi = 0;
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
     const x = ROADS[i] + HALF, y = ROADS[j] + HALF, w = ROADS[i + 1] - ROADS[i] - 2 * HALF, h = ROADS[j + 1] - ROADS[j] - 2 * HALF;
     ctx.fillStyle = cols[bi++ % cols.length]; ctx.fillRect(x, y, w, h);
     ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x + 20, y + 20, w - 40, h - 40);
+    ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(x + 20, y + 20, w - 40, h - 40);
   }
   // landmarks
   ctx.textAlign = 'center'; ctx.font = 'bold 22px system-ui,Arial';
