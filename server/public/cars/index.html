@@ -303,7 +303,7 @@ function frame(now) {
   $('hudScore').innerHTML = sorted.map((p) => `<span style="color:${p.color === '#ffffff' ? '#999' : p.color}">●</span> ${esc(p.name)}: <b>${p.score}</b>`).join('<br>');
   $('hudTime').innerHTML = '⏱ ' + S.timeLeft + ' ث';
   let m = '';
-  if (S.phase === 'playing' && me_) m = me_.pax !== null ? '🚖 وصّل الراكب: ' + LAND[me_.pax][0] : 'روح لأقرب راكب (الدايرة الصفرا)';
+  if (S.phase === 'playing' && me_) m = me_.pax !== null ? 'وصّل الراكب: ' + LAND[me_.pax][0] : 'روح لأقرب راكب (الدايرة الصفرا)';
   $('msgText').textContent = m; $('msg').style.display = m ? '' : 'none';
 }
 requestAnimationFrame(frame);

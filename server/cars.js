@@ -4,7 +4,7 @@
 const { GameError } = require('./game');
 
 const MAX_PLAYERS = 4;
-const DURATION_S = 150;
+const DURATION_S = Number(process.env.CARS_DURATION) || 150;
 const WORLD = 2400;
 const ROADS = [300, 900, 1500, 2100];
 const ROAD_HALF = 80;
