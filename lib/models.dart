@@ -56,3 +56,51 @@ class RoomView {
     );
   }
 }
+
+class XoView {
+  final String code;
+  final List<String> board;
+  final String turn; // X | O
+  final String status; // waiting | playing | won | draw
+  final String? winner;
+  final List<int> line;
+  final String? me; // X | O | null
+  final String xName;
+  final int xWins;
+  final String? oName;
+  final int oWins;
+
+  XoView({
+    required this.code,
+    required this.board,
+    required this.turn,
+    required this.status,
+    required this.winner,
+    required this.line,
+    required this.me,
+    required this.xName,
+    required this.xWins,
+    required this.oName,
+    required this.oWins,
+  });
+
+  factory XoView.fromJson(Map<String, dynamic> j) {
+    final x = j['players']['X'] as Map<String, dynamic>;
+    final o = j['players']['O'] as Map<String, dynamic>?;
+    return XoView(
+      code: j['code'],
+      board: List<String>.from(j['board']),
+      turn: j['turn'],
+      status: j['status'],
+      winner: j['winner'],
+      line: j['line'] == null ? const [] : List<int>.from(j['line']),
+      me: j['me'],
+      xName: x['name'],
+      xWins: x['wins'],
+      oName: o?['name'],
+      oWins: o?['wins'] ?? 0,
+    );
+  }
+
+  bool get myTurn => status == 'playing' && me == turn;
+}

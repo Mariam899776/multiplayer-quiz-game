@@ -52,4 +52,25 @@ class Api {
 
   Future<void> answer(String code, String playerId, int choice) =>
       _send('POST', '/api/rooms/$code/answer', {'playerId': playerId, 'choice': choice});
+
+  // Tic-tac-toe (XO)
+  Future<({String code, String playerId})> createXo(String name) async {
+    final d = await _send('POST', '/api/xo', {'name': name});
+    return (code: d['code'] as String, playerId: d['playerId'] as String);
+  }
+
+  Future<({String code, String playerId})> joinXo(String code, String name) async {
+    final c = code.trim().toUpperCase();
+    final d = await _send('POST', '/api/xo/$c/join', {'name': name});
+    return (code: c, playerId: d['playerId'] as String);
+  }
+
+  Future<XoView> getXo(String code, String playerId) async =>
+      XoView.fromJson(await _send('GET', '/api/xo/$code?playerId=$playerId'));
+
+  Future<void> xoMove(String code, String playerId, int cell) =>
+      _send('POST', '/api/xo/$code/move', {'playerId': playerId, 'cell': cell});
+
+  Future<void> xoRematch(String code, String playerId) =>
+      _send('POST', '/api/xo/$code/rematch', {'playerId': playerId});
 }

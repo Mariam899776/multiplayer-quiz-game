@@ -3,10 +3,12 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const game = require('./game');
+const xo = require('./xo');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
 const rooms = new Map();
+const xoRooms = new Map();
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json',
@@ -30,6 +32,7 @@ function readBody(req) {
 
 function cleanup(now) {
   for (const [code, room] of rooms) if (now - room.touchedAt > ROOM_TTL_MS) rooms.delete(code);
+  for (const [code, g] of xoRooms) if (now - g.touchedAt > ROOM_TTL_MS) xoRooms.delete(code);
 }
 
 async function handleApi(req, res, url) {
@@ -41,6 +44,7 @@ async function handleApi(req, res, url) {
     return res.end();
   }
   if (parts[1] === 'health') return send(res, 200, { ok: true, rooms: rooms.size });
+  if (parts[1] === 'xo') return handleXo(req, res, url, parts, now);
   if (parts[1] !== 'rooms') return send(res, 404, { error: 'غير موجود' });
 
   if (parts.length === 2 && req.method === 'POST') {
@@ -73,6 +77,28 @@ async function handleApi(req, res, url) {
       game.submitAnswer(room, body.playerId, body.choice, now);
       return send(res, 200, { ok: true });
     }
+  }
+  return send(res, 404, { error: 'غير موجود' });
+}
+
+async function handleXo(req, res, url, parts, now) {
+  if (parts.length === 2 && req.method === 'POST') {
+    const body = await readBody(req);
+    const code = game.makeCode(xoRooms);
+    const g = xo.createXo(code, body.name, now);
+    xoRooms.set(code, g);
+    return send(res, 200, { code, playerId: g.players.X.id });
+  }
+  const code = (parts[2] || '').toUpperCase();
+  const g = xoRooms.get(code);
+  if (!g) return send(res, 404, { error: 'الغرفة غير موجودة' });
+  const action = parts[3];
+  if (!action && req.method === 'GET') return send(res, 200, xo.viewXo(g, url.searchParams.get('playerId')));
+  if (req.method === 'POST') {
+    const body = await readBody(req);
+    if (action === 'join') return send(res, 200, { code, playerId: xo.joinXo(g, body.name, now) });
+    if (action === 'move') { xo.moveXo(g, body.playerId, body.cell, now); return send(res, 200, { ok: true }); }
+    if (action === 'rematch') { xo.rematchXo(g, body.playerId, now); return send(res, 200, { ok: true }); }
   }
   return send(res, 404, { error: 'غير موجود' });
 }

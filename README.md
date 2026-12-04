@@ -2,6 +2,8 @@
 
 An online quiz game for friends. One player creates a room and shares a 4-letter code, friends join, and everyone answers the same questions at the same time. Correct answers score 100 points plus up to 50 for speed. The leaderboard shows after every question.
 
+The app also has an online **XO (tic-tac-toe)** game: the room creator plays X (black), the guest plays O (blue), with a win counter and rematch button. The question bank includes country flag questions.
+
 Built with **Flutter (Dart)** for the app and a small **Node.js** server for the game rooms.
 
 ## How it works
@@ -10,7 +12,8 @@ Built with **Flutter (Dart)** for the app and a small **Node.js** server for the
 - `server/game.js` the game rules (rooms, scoring, timers). Pure functions, covered by tests.
 - `server/index.js` a zero-dependency HTTP server with a small JSON API. The app polls the room state every ~0.8 seconds.
 - `server/public/` the compiled Flutter web app, served by the same server, so one deploy runs everything.
-- `server/questions.js` the question bank (30 Arabic questions, easy to extend).
+- `server/xo.js` the XO rules (turns, win and draw detection, rematch), covered by tests.
+- `server/questions.js` the question bank (53 Arabic questions including 23 about flags, easy to extend).
 
 ## API
 
@@ -21,6 +24,11 @@ Built with **Flutter (Dart)** for the app and a small **Node.js** server for the
 | POST | `/api/rooms/:code/start` | host starts `{playerId, rounds}` |
 | POST | `/api/rooms/:code/answer` | submit an answer `{playerId, choice}` |
 | GET | `/api/rooms/:code?playerId=` | current room state |
+| POST | `/api/xo` | create an XO room `{name}` |
+| POST | `/api/xo/:code/join` | join as O `{name}` |
+| POST | `/api/xo/:code/move` | play a cell `{playerId, cell}` (0 to 8) |
+| POST | `/api/xo/:code/rematch` | start another round `{playerId}` |
+| GET | `/api/xo/:code?playerId=` | current XO state |
 
 ## Run it locally
 

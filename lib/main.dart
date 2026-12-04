@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'models.dart';
+import 'xo.dart';
 
 void main() {
   // On the web the page origin is the server. For local dev use --dart-define=API=http://localhost:3000
@@ -116,6 +117,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 onPressed: busy ? null : () => _enter(() => widget.api.joinRoom(code.text, name.text.trim())),
                 icon: const Icon(Icons.login),
                 label: const Text('ادخل الغرفة'),
+              ),
+              const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
+              FilledButton.tonalIcon(
+                key: const Key('xoButton'),
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => XoHomeScreen(api: widget.api))),
+                icon: const Icon(Icons.grid_3x3),
+                label: const Text('العب XO مع صاحبك'),
               ),
             ],
           ),
