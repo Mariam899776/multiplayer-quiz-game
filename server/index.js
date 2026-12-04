@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const game = require('./game');
 const xo = require('./xo');
+const cars = require('./cars');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -22,6 +23,8 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
 const rooms = new Map();
 const xoRooms = new Map();
+const carRooms = new Map();
+const carClients = new Map(); // code -> Set of {res, playerId}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json',
@@ -45,6 +48,7 @@ function readBody(req) {
 
 function cleanup(now) {
   for (const [code, room] of rooms) if (now - room.touchedAt > ROOM_TTL_MS) rooms.delete(code);
+  for (const [code, g] of carRooms) if (now - g.touchedAt > ROOM_TTL_MS) { carRooms.delete(code); carClients.delete(code); }
   for (const [code, g] of xoRooms) if (now - g.touchedAt > ROOM_TTL_MS) xoRooms.delete(code);
 }
 
@@ -57,6 +61,7 @@ async function handleApi(req, res, url) {
     return res.end();
   }
   if (parts[1] === 'health') return send(res, 200, { ok: true, rooms: rooms.size });
+  if (parts[1] === 'cars') return handleCars(req, res, url, parts, now);
   if (parts[1] === 'xo') return handleXo(req, res, url, parts, now);
   if (parts[1] !== 'rooms') return send(res, 404, { error: 'غير موجود' });
 
@@ -94,6 +99,68 @@ async function handleApi(req, res, url) {
   return send(res, 404, { error: 'غير موجود' });
 }
 
+
+async function handleCars(req, res, url, parts, now) {
+  if (parts.length === 2 && req.method === 'POST') {
+    const body = await readBody(req);
+    const code = game.makeCode(carRooms);
+    const r = cars.createCars(code, body.name, now);
+    carRooms.set(code, r);
+    return send(res, 200, { code, playerId: r.hostId });
+  }
+  const code = (parts[2] || '').toUpperCase();
+  const r = carRooms.get(code);
+  if (!r) return send(res, 404, { error: 'الغرفة غير موجودة' });
+  const action = parts[3];
+  r.touchedAt = now;
+  if (action === 'stream' && req.method === 'GET') {
+    const playerId = url.searchParams.get('playerId');
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform',
+      Connection: 'keep-alive', 'X-Accel-Buffering': 'no', 'Access-Control-Allow-Origin': '*',
+    });
+    const client = { res, playerId };
+    if (!carClients.has(code)) carClients.set(code, new Set());
+    carClients.get(code).add(client);
+    res.write('retry: 1000\n\n');
+    res.write('data: ' + JSON.stringify(cars.viewCars(r, playerId)) + '\n\n');
+    req.on('close', () => { const set = carClients.get(code); if (set) set.delete(client); });
+    return;
+  }
+  if (!action && req.method === 'GET') return send(res, 200, cars.viewCars(r, url.searchParams.get('playerId')));
+  if (req.method === 'POST') {
+    const body = await readBody(req);
+    if (action === 'join') return send(res, 200, { code, playerId: cars.joinCars(r, body.name, now) });
+    if (action === 'config') { cars.configCars(r, body.playerId, body); return send(res, 200, { ok: true }); }
+    if (action === 'input') { cars.inputCars(r, body.playerId, body.steer, body.throttle); return send(res, 200, { ok: true }); }
+    if (action === 'start') { cars.startCars(r, body.playerId, now); return send(res, 200, { ok: true }); }
+  }
+  return send(res, 404, { error: 'غير موجود' });
+}
+
+let tickCount = 0;
+let ticker = null;
+function startTicker() {
+  if (ticker) return;
+  let last = Date.now();
+  ticker = setInterval(() => {
+    const t = Date.now();
+    const dt = Math.min(0.1, (t - last) / 1000);
+    last = t;
+    tickCount += 1;
+    for (const [code, r] of carRooms) {
+      cars.stepCars(r, dt);
+      const set = carClients.get(code);
+      if (!set || !set.size) continue;
+      if (r.phase !== 'playing' && tickCount % 6 !== 0) continue;
+      for (const c of set) {
+        try { c.res.write('data: ' + JSON.stringify(cars.viewCars(r, c.playerId)) + '\n\n'); } catch (e) { set.delete(c); }
+      }
+    }
+  }, 33);
+  ticker.unref();
+}
+
 async function handleXo(req, res, url, parts, now) {
   if (parts.length === 2 && req.method === 'POST') {
     const body = await readBody(req);
@@ -119,6 +186,7 @@ async function handleXo(req, res, url, parts, now) {
 function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/') rel = '/index.html';
+  if (rel === '/cars' || rel === '/cars/') rel = '/cars/index.html';
   const file = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
@@ -129,6 +197,7 @@ function serveStatic(req, res, url) {
 }
 
 function createServer() {
+  startTicker();
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     try {

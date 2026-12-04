@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>تاكسي الأصحاب</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#fdf7ff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#1d1b20;overflow:hidden;touch-action:none}
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;padding:20px 18px;overflow:auto;touch-action:pan-y}
+  .screen.on{display:flex}
+  h1{margin:24px 0 4px;font-size:28px}
+  .sub{margin:0 0 18px;color:#555}
+  .card{width:100%;max-width:420px}
+  input{width:100%;padding:14px;font-size:17px;border:1px solid #79747e;border-radius:6px;background:#fff;margin:6px 0;text-align:right}
+  button{font:inherit;cursor:pointer}
+  .btn{width:100%;padding:13px;border-radius:24px;border:0;background:#65558f;color:#fff;font-size:16px;margin:6px 0}
+  .btn.alt{background:#fff;color:#65558f;border:1px solid #79747e}
+  .btn:disabled{opacity:.5}
+  .err{color:#b3261e;min-height:20px;font-size:14px}
+  .back{align-self:flex-start;color:#65558f;text-decoration:none;margin-bottom:6px}
+  .swatches{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+  .sw{width:38px;height:38px;border-radius:50%;border:3px solid #ddd}
+  .sw.sel{border-color:#65558f;box-shadow:0 0 0 2px #fff inset}
+  .types{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}
+  .ty{padding:10px 4px;border:1px solid #cac4d0;border-radius:10px;background:#fff;font-size:14px;direction:ltr}
+  .ty.sel{border:2px solid #65558f;background:#e8def8;font-weight:700}
+  .pl{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#fff;border:1px solid #e0dbe6;border-radius:10px;margin:6px 0}
+  .dot{width:18px;height:18px;border-radius:50%;border:1px solid #888}
+  .code{font-size:34px;letter-spacing:6px;font-weight:700;text-align:center;direction:ltr;color:#65558f}
+  #game{position:absolute;inset:0;display:none}
+  #game.on{display:block}
+  canvas{position:absolute;inset:0;width:100%;height:100%}
+  #hud{align-items:flex-start;position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:6px;pointer-events:none;direction:rtl}
+  .chip{background:rgba(255,255,255,.88);border-radius:12px;padding:5px 9px;font-size:13px;line-height:1.35}
+  #msg{position:absolute;top:70px;left:0;right:0;text-align:center;pointer-events:none}
+  #msg span{background:rgba(0,0,0,.65);color:#fff;border-radius:14px;padding:6px 14px;font-size:15px}
+  #pad{position:absolute;bottom:14px;left:0;right:0;display:none;justify-content:space-between;padding:0 14px;direction:ltr}
+  #pad.on{display:flex}
+  .pb{width:74px;height:74px;border-radius:50%;border:0;background:rgba(101,85,143,.82);color:#fff;font-size:30px;margin:0 5px;user-select:none;-webkit-user-select:none}
+  .pb.on{background:#b0a0e6}
+  #results{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}
+  #results.on{display:flex}
+  #results .card{background:#fff;border-radius:18px;padding:18px;max-width:340px}
+</style>
+</head>
+<body>
+<div class="screen on" id="home">
+  <a class="back" href="/">→ الرجوع للموقع</a>
+  <h1>🚖 تاكسي الأصحاب</h1>
+  <p class="sub">لحد 4 لاعبين، وصّلوا الركاب قبل بعض</p>
+  <div class="card">
+    <input id="name" maxlength="16" placeholder="اسمك">
+    <button class="btn" id="create">أنشئ غرفة جديدة</button>
+    <hr style="border:0;border-top:1px solid #ddd;margin:14px 0">
+    <input id="codeIn" maxlength="4" placeholder="كود الغرفة (4 حروف)" style="direction:ltr;text-align:center;text-transform:uppercase">
+    <button class="btn alt" id="join">ادخل الغرفة</button>
+    <div class="err" id="homeErr"></div>
+  </div>
+</div>
+
+<div class="screen" id="lobby">
+  <div class="card">
+    <div class="sub" style="text-align:center;margin:10px 0 0">كود الغرفة، ابعته لصحابك</div>
+    <div class="code" id="lcode"></div>
+    <h3 style="margin:14px 0 4px">اللاعبين</h3>
+    <div id="plist"></div>
+    <h3 style="margin:14px 0 4px">لون عربيتك</h3>
+    <div class="swatches" id="swatches"></div>
+    <h3 style="margin:10px 0 4px">نوع عربيتك</h3>
+    <div class="types" id="types"></div>
+    <button class="btn" id="start">ابدأ اللعبة</button>
+    <div class="err" id="lobbyErr"></div>
+    <div class="sub" id="waitMsg" style="text-align:center"></div>
+  </div>
+</div>
+
+<div id="game">
+  <canvas id="cv"></canvas>
+  <div id="hud"><div class="chip" id="hudScore"></div><div class="chip" id="hudTime"></div></div>
+  <div id="msg"><span id="msgText"></span></div>
+  <div id="pad">
+    <div><button class="pb" id="bL">◀</button><button class="pb" id="bR">▶</button></div>
+    <div><button class="pb" id="bB">▼</button><button class="pb" id="bG">▲</button></div>
+  </div>
+  <div id="results"><div class="card">
+    <h2 style="margin:0 0 8px;text-align:center" id="resTitle"></h2>
+    <div id="resList"></div>
+    <button class="btn" id="again">لعب تاني</button>
+    <div class="sub" id="againMsg" style="text-align:center;margin:0"></div>
+  </div></div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const COLORS = ['#e53935','#1e88e5','#43a047','#fdd835','#fb8c00','#8e24aa','#ffffff','#212121'];
+const TYPES = [['mercedes','Mercedes'],['bmw','BMW'],['audi','Audi'],['porsche','Porsche'],['lamborghini','Lamborghini'],['toyota','Toyota']];
+const ROADS = [300,900,1500,2100], HALF = 80;
+const LAND = [['المطار',600,300],['المول',1200,300],['الجامعة',1800,300],['المستشفى',300,1200],['الفندق',2100,1200],['المحطة',600,2100],['النادي',1200,2100],['الكورنيش',1800,2100]];
+let S = null, me = null, code = null, es = null, snapAt = 0;
+const render = new Map(); // id -> {x,y,a}
+const input = { steer: 0, throttle: 0 }; let lastSent = '';
+
+async function api(path, body) {
+  const r = await fetch('/api/cars' + path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || 'حصل خطأ');
+  return j;
+}
+function show(id) {
+  for (const s of ['home','lobby']) $(s).classList.toggle('on', s === id);
+  $('game').classList.toggle('on', id === 'game');
+  $('pad').classList.toggle('on', id === 'game' && matchMedia('(pointer:coarse)').matches || id === 'game' && 'ontouchstart' in window);
+}
+function enter(c, pid) {
+  code = c; me = pid;
+  sessionStorage.setItem('cars', JSON.stringify({ code, me }));
+  if (es) es.close();
+  es = new EventSource('/api/cars/' + code + '/stream?playerId=' + me);
+  es.onmessage = (e) => { S = JSON.parse(e.data); snapAt = performance.now(); onState(); };
+}
+$('create').onclick = async () => {
+  try { const j = await api('', { name: $('name').value }); enter(j.code, j.playerId); } catch (e) { $('homeErr').textContent = e.message; }
+};
+$('join').onclick = async () => {
+  try {
+    const c = $('codeIn').value.trim().toUpperCase();
+    const j = await api('/' + c + '/join', { name: $('name').value }); enter(j.code, j.playerId);
+  } catch (e) { $('homeErr').textContent = e.message; }
+};
+$('start').onclick = async () => { try { await api('/' + code + '/start', { playerId: me }); } catch (e) { $('lobbyErr').textContent = e.message; } };
+$('again').onclick = $('start').onclick;
+function cfg(o) { api('/' + code + '/config', Object.assign({ playerId: me }, o)).catch(() => {}); }
+
+let lastPhase = '', lobbySig = '';
+function onState() {
+  const you = S.players.find((p) => p.id === me);
+  if (S.phase === 'lobby') {
+    show('lobby'); $('results').classList.remove('on');
+    const sig = JSON.stringify([S.players.map((p) => [p.id, p.name, p.color, p.type]), S.isHost]);
+    if (sig === lobbySig) { lastPhase = S.phase; return; }
+    lobbySig = sig;
+    $('lcode').textContent = S.code;
+    $('plist').innerHTML = S.players.map((p) => `<div class="pl"><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b><span style="margin-inline-start:auto;direction:ltr;color:#555">${p.label}</span></div>`).join('');
+    $('swatches').innerHTML = COLORS.map((c) => `<button class="sw ${you && you.color === c ? 'sel' : ''}" data-c="${c}" style="background:${c}"></button>`).join('');
+    $('types').innerHTML = TYPES.map(([k, l]) => `<button class="ty ${you && you.type === k ? 'sel' : ''}" data-t="${k}">${l}</button>`).join('');
+    $('swatches').querySelectorAll('button').forEach((b) => b.onclick = () => cfg({ color: b.dataset.c }));
+    $('types').querySelectorAll('button').forEach((b) => b.onclick = () => cfg({ type: b.dataset.t }));
+    $('start').style.display = S.isHost ? '' : 'none';
+    $('waitMsg').textContent = S.isHost ? 'ابدأ لما صحابك يدخلوا (لحد 4 لاعبين)' : 'مستنيين اللي عمل الغرفة يبدأ...';
+  } else {
+    if (lastPhase === 'lobby' || lastPhase === '') { show('game'); resize(); }
+    if (S.phase === 'finished') showResults(); else $('results').classList.remove('on');
+  }
+  lastPhase = S.phase;
+  for (const p of S.players) if (!render.has(p.id)) render.set(p.id, { x: p.x, y: p.y, a: p.a });
+}
+function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function showResults() {
+  const sorted = [...S.players].sort((a, b) => b.score - a.score);
+  const won = S.winnerIds.includes(me);
+  $('resTitle').textContent = won ? '🏆 كسبت!' : 'خلصت اللعبة';
+  $('resList').innerHTML = sorted.map((p, i) => `<div class="pl"><b>${i + 1}</b><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b>${S.winnerIds.includes(p.id) ? ' 🏆' : ''}<span style="margin-inline-start:auto"><b>${p.score}</b> راكب</span></div>`).join('');
+  $('again').style.display = S.isHost ? '' : 'none';
+  $('againMsg').textContent = S.isHost ? '' : 'مستنيين اللي عمل الغرفة يبدأ جولة جديدة';
+  $('results').classList.add('on');
+}
+
+// ---------- input ----------
+const keys = {};
+function recompute() {
+  input.steer = (keys.ArrowRight || keys.d || keys.pR ? 1 : 0) - (keys.ArrowLeft || keys.a || keys.pL ? 1 : 0);
+  input.throttle = (keys.ArrowUp || keys.w || keys.pG ? 1 : 0) - (keys.ArrowDown || keys.s || keys.pB ? 1 : 0);
+  sendInput();
+}
+function sendInput(force) {
+  const k = input.steer + ',' + input.throttle;
+  if (!force && k === lastSent) return;
+  lastSent = k;
+  if (code && me) api('/' + code + '/input', { playerId: me, steer: input.steer, throttle: input.throttle }).catch(() => {});
+}
+addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; keys[e.key] = true; if (e.key.startsWith('Arrow')) e.preventDefault(); recompute(); });
+addEventListener('keyup', (e) => { keys[e.key] = false; recompute(); });
+setInterval(() => { if (S && S.phase === 'playing') sendInput(true); }, 400);
+for (const [id, k] of [['bL','pL'],['bR','pR'],['bG','pG'],['bB','pB']]) {
+  const b = $(id);
+  const on = (e) => { e.preventDefault(); keys[k] = true; b.classList.add('on'); recompute(); };
+  const off = (e) => { e.preventDefault(); keys[k] = false; b.classList.remove('on'); recompute(); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// ---------- drawing ----------
+const cv = $('cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() { DPR = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; }
+addEventListener('resize', resize);
+
+function carShape(c, x, y, a, color, label, name, scale) {
+  c.save(); c.translate(x, y); c.rotate(a);
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(-21, -9, 46, 24);
+  c.fillStyle = color; c.strokeStyle = '#111'; c.lineWidth = 2;
+  c.beginPath(); c.roundRect(-22, -12, 44, 24, 6); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(20,30,50,.85)'; c.fillRect(2, -9, 9, 18); c.fillRect(-14, -9, 6, 18);
+  c.fillStyle = '#fff6b0'; c.fillRect(19, -10, 3, 5); c.fillRect(19, 5, 3, 5);
+  c.restore();
+}
+function px(x) { return x; }
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!S || S.phase === 'lobby' || !$('game').classList.contains('on')) return;
+  const age = Math.min(0.12, (now - snapAt) / 1000);
+  const me_ = S.players.find((p) => p.id === me);
+  for (const p of S.players) {
+    let r = render.get(p.id); if (!r) { r = { x: p.x, y: p.y, a: p.a }; render.set(p.id, r); }
+    const tx = p.x + Math.cos(p.a) * p.v * age, ty = p.y + Math.sin(p.a) * p.v * age;
+    const k = 0.5;
+    r.x += (tx - r.x) * k; r.y += (ty - r.y) * k;
+    let da = p.a - r.a; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    r.a += da * k;
+    if (Math.hypot(p.x - r.x, p.y - r.y) > 150) { r.x = p.x; r.y = p.y; r.a = p.a; }
+  }
+  const mr = me_ ? render.get(me) : { x: 1200, y: 1200 };
+  const zoom = Math.max(0.55, Math.min(1.05, Math.min(W, H) / 560));
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#6fae5c'; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2, H / 2); ctx.scale(zoom, zoom); ctx.translate(-mr.x, -mr.y);
+  // roads
+  ctx.fillStyle = '#3c3f46';
+  for (const r of ROADS) {
+    ctx.fillRect(ROADS[0] - HALF, r - HALF, ROADS[3] - ROADS[0] + 2 * HALF, 2 * HALF);
+    ctx.fillRect(r - HALF, ROADS[0] - HALF, 2 * HALF, ROADS[3] - ROADS[0] + 2 * HALF);
+  }
+  ctx.strokeStyle = '#e8e2a0'; ctx.lineWidth = 3; ctx.setLineDash([26, 22]);
+  for (const r of ROADS) {
+    ctx.beginPath(); ctx.moveTo(ROADS[0] - HALF, r); ctx.lineTo(ROADS[3] + HALF, r); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r, ROADS[0] - HALF); ctx.lineTo(r, ROADS[3] + HALF); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // buildings
+  const cols = ['#b9a99a', '#9fb4c7', '#c7a9a9', '#a9c7b3', '#c9c18f', '#b3a9c7'];
+  let bi = 0;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const x = ROADS[i] + HALF, y = ROADS[j] + HALF, w = ROADS[i + 1] - ROADS[i] - 2 * HALF, h = ROADS[j + 1] - ROADS[j] - 2 * HALF;
+    ctx.fillStyle = cols[bi++ % cols.length]; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x + 20, y + 20, w - 40, h - 40);
+  }
+  // landmarks
+  ctx.textAlign = 'center'; ctx.font = 'bold 22px system-ui,Arial';
+  const mine = me_ && me_.pax !== null ? me_.pax : -1;
+  LAND.forEach(([n, x, y], i) => {
+    ctx.beginPath(); ctx.arc(x, y, 62, 0, 7); ctx.fillStyle = i === mine ? 'rgba(67,160,71,.55)' : 'rgba(255,255,255,.18)'; ctx.fill();
+    ctx.lineWidth = i === mine ? 6 : 3; ctx.strokeStyle = i === mine ? '#2e7d32' : 'rgba(255,255,255,.6)'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 4;
+    ctx.strokeText(n, x, y + 8); ctx.fillText(n, x, y + 8);
+  });
+  // passengers
+  const pulse = 1 + 0.15 * Math.sin(now / 200);
+  for (const q of S.passengers) {
+    ctx.beginPath(); ctx.arc(q.x, q.y, 30 * pulse, 0, 7); ctx.strokeStyle = '#ffd600'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = '#ff7043'; ctx.beginPath(); ctx.arc(q.x, q.y - 8, 7, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1565c0'; ctx.fillRect(q.x - 6, q.y - 1, 12, 14);
+    ctx.font = 'bold 16px system-ui,Arial'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+    const t = '← ' + LAND[q.dest][0]; ctx.strokeText(t, q.x, q.y - 30); ctx.fillText(t, q.x, q.y - 30);
+  }
+  // cars
+  for (const p of S.players) {
+    const r = render.get(p.id);
+    carShape(ctx, r.x, r.y, r.a, p.color);
+    ctx.font = 'bold 14px system-ui,Arial'; ctx.textAlign = 'center';
+    ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3; ctx.fillStyle = '#fff';
+    ctx.strokeText(p.name + (p.id === me ? ' (أنت)' : ''), r.x, r.y - 34); ctx.fillText(p.name + (p.id === me ? ' (أنت)' : ''), r.x, r.y - 34);
+    ctx.font = '12px system-ui,Arial'; ctx.fillStyle = '#ffeb3b';
+    ctx.strokeText(p.label + (p.pax !== null ? ' 🧍' : ''), r.x, r.y - 20); ctx.fillText(p.label + (p.pax !== null ? ' 🧍' : ''), r.x, r.y - 20);
+  }
+  // arrow to target
+  if (me_) {
+    let tx = null, ty = null;
+    if (me_.pax !== null) { tx = LAND[me_.pax][1]; ty = LAND[me_.pax][2]; }
+    else if (S.passengers.length) {
+      let best = 1e9; for (const q of S.passengers) { const d = Math.hypot(q.x - mr.x, q.y - mr.y); if (d < best) { best = d; tx = q.x; ty = q.y; } }
+    }
+    if (tx !== null && Math.hypot(tx - mr.x, ty - mr.y) > 120) {
+      const ang = Math.atan2(ty - mr.y, tx - mr.x);
+      ctx.save(); ctx.translate(mr.x + Math.cos(ang) * 70, mr.y + Math.sin(ang) * 70); ctx.rotate(ang);
+      ctx.fillStyle = me_.pax !== null ? '#69f0ae' : '#ffd600'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -11); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    }
+  }
+  ctx.restore();
+  // minimap
+  const ms = 96 / 2400, mx = W - 106, my = H - (matchMedia('(pointer:coarse)').matches ? 200 : 110);
+  ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillRect(mx - 3, my - 3, 102, 102);
+  ctx.fillStyle = '#555'; for (const r of ROADS) { ctx.fillRect(mx + (ROADS[0] - HALF) * ms, my + (r - 20) * ms, 2000 * ms, 40 * ms); ctx.fillRect(mx + (r - 20) * ms, my + (ROADS[0] - HALF) * ms, 40 * ms, 2000 * ms); }
+  ctx.fillStyle = '#ffd600'; for (const q of S.passengers) ctx.fillRect(mx + q.x * ms - 2, my + q.y * ms - 2, 4, 4);
+  for (const p of S.players) { ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(mx + render.get(p.id).x * ms, my + render.get(p.id).y * ms, p.id === me ? 4 : 3, 0, 7); ctx.fill(); if (p.id === me) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke(); } }
+  // hud
+  const sorted = [...S.players].sort((a, b) => b.score - a.score);
+  $('hudScore').innerHTML = sorted.map((p) => `<span style="color:${p.color === '#ffffff' ? '#999' : p.color}">●</span> ${esc(p.name)}: <b>${p.score}</b>`).join('<br>');
+  $('hudTime').innerHTML = '⏱ ' + S.timeLeft + ' ث';
+  let m = '';
+  if (S.phase === 'playing' && me_) m = me_.pax !== null ? '🚖 وصّل الراكب: ' + LAND[me_.pax][0] : 'روح لأقرب راكب (الدايرة الصفرا)';
+  $('msgText').textContent = m; $('msg').style.display = m ? '' : 'none';
+}
+requestAnimationFrame(frame);
+
+try {
+  const saved = JSON.parse(sessionStorage.getItem('cars') || 'null');
+  if (saved) fetch('/api/cars/' + saved.code + '?playerId=' + saved.me).then((r) => r.ok ? enter(saved.code, saved.me) : null).catch(() => {});
+} catch (e) {}
+</script>
+</body>
+</html>
