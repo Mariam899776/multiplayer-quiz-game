@@ -275,7 +275,7 @@ function frame(now) {
     ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3; ctx.fillStyle = '#fff';
     ctx.strokeText(p.name + (p.id === me ? ' (أنت)' : ''), r.x, r.y - 34); ctx.fillText(p.name + (p.id === me ? ' (أنت)' : ''), r.x, r.y - 34);
     ctx.font = '12px system-ui,Arial'; ctx.fillStyle = '#ffeb3b';
-    ctx.strokeText(p.label + (p.pax !== null ? ' 🧍' : ''), r.x, r.y - 20); ctx.fillText(p.label + (p.pax !== null ? ' 🧍' : ''), r.x, r.y - 20);
+    ctx.strokeText(p.label + (p.pax !== null ? ' + راكب' : ''), r.x, r.y - 20); ctx.fillText(p.label + (p.pax !== null ? ' + راكب' : ''), r.x, r.y - 20);
   }
   // arrow to target
   if (me_) {
