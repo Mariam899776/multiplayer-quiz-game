@@ -6,6 +6,19 @@ const game = require('./game');
 const xo = require('./xo');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// The web bundle is stored in the repo as small parts (part0, part1, ...).
+// Join them into main.dart.js when the server starts.
+(function joinBundleParts() {
+  try {
+    const parts = fs.readdirSync(PUBLIC_DIR)
+      .filter((f) => /^main\.dart\.js\.part\d+$/.test(f))
+      .sort((a, b) => parseInt(a.split('part')[1], 10) - parseInt(b.split('part')[1], 10));
+    if (!parts.length) return;
+    const bufs = parts.map((f) => fs.readFileSync(path.join(PUBLIC_DIR, f)));
+    fs.writeFileSync(path.join(PUBLIC_DIR, 'main.dart.js'), Buffer.concat(bufs));
+  } catch (e) { console.error('bundle join failed', e.message); }
+})();
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
 const rooms = new Map();
 const xoRooms = new Map();
