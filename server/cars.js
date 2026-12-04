@@ -32,10 +32,10 @@ for (let i = 0; i < ROADS.length - 1; i++) {
 }
 
 const LANDMARKS = [
-  { name: 'المطار', x: 600, y: 300 }, { name: 'المول', x: 1200, y: 300 },
-  { name: 'الجامعة', x: 1800, y: 300 }, { name: 'المستشفى', x: 300, y: 1200 },
-  { name: 'الفندق', x: 2100, y: 1200 }, { name: 'المحطة', x: 600, y: 2100 },
-  { name: 'النادي', x: 1200, y: 2100 }, { name: 'الكورنيش', x: 1800, y: 2100 },
+  { name: 'Airport', x: 600, y: 300 }, { name: 'Mall', x: 1200, y: 300 },
+  { name: 'University', x: 1800, y: 300 }, { name: 'Hospital', x: 300, y: 1200 },
+  { name: 'Hotel', x: 2100, y: 1200 }, { name: 'Station', x: 600, y: 2100 },
+  { name: 'Club', x: 1200, y: 2100 }, { name: 'Waterfront', x: 1800, y: 2100 },
 ];
 
 const LIMIT_LO = ROADS[0] - ROAD_HALF + CAR_R;
@@ -52,13 +52,13 @@ function createCars(code, name, now) {
 
 function cleanName(name) {
   const n = String(name || '').trim().slice(0, 16);
-  if (!n) throw new GameError('اكتب اسمك');
+  if (!n) throw new GameError('Enter your name');
   return n;
 }
 
 function joinCars(room, name, now) {
-  if (room.phase === 'playing') throw new GameError('اللعبة بدأت');
-  if (room.players.length >= MAX_PLAYERS) throw new GameError('الغرفة مليانة (4 لاعبين كحد أقصى)');
+  if (room.phase === 'playing') throw new GameError('The game has already started');
+  if (room.players.length >= MAX_PLAYERS) throw new GameError('The room is full (4 players max)');
   const id = rid('c');
   const i = room.players.length;
   room.players.push({
@@ -71,18 +71,18 @@ function joinCars(room, name, now) {
 
 function player(room, id) {
   const p = room.players.find((q) => q.id === id);
-  if (!p) throw new GameError('لاعب غير معروف');
+  if (!p) throw new GameError('Unknown player');
   return p;
 }
 
 function configCars(room, id, { color, type }) {
   const p = player(room, id);
   if (color !== undefined) {
-    if (!COLORS.includes(color)) throw new GameError('لون غير مدعوم');
+    if (!COLORS.includes(color)) throw new GameError('Unsupported color');
     p.color = color;
   }
   if (type !== undefined) {
-    if (!TYPES[type]) throw new GameError('نوع عربية غير مدعوم');
+    if (!TYPES[type]) throw new GameError('Unsupported car model');
     p.type = type;
   }
 }
@@ -114,8 +114,8 @@ function fillPassengers(room) {
 }
 
 function startCars(room, id, now) {
-  if (id !== room.hostId) throw new GameError('اللي عمل الغرفة بس يبدأ');
-  if (room.phase === 'playing') throw new GameError('اللعبة شغالة');
+  if (id !== room.hostId) throw new GameError('Only the host can start');
+  if (room.phase === 'playing') throw new GameError('The game is already running');
   room.phase = 'playing';
   room.timeLeft = DURATION_S;
   room.winnerIds = [];

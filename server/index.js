@@ -110,7 +110,7 @@ async function handleCars(req, res, url, parts, now) {
   }
   const code = (parts[2] || '').toUpperCase();
   const r = carRooms.get(code);
-  if (!r) return send(res, 404, { error: 'الغرفة غير موجودة' });
+  if (!r) return send(res, 404, { error: 'Room not found' });
   const action = parts[3];
   r.touchedAt = now;
   if (action === 'stream' && req.method === 'GET') {
@@ -135,7 +135,7 @@ async function handleCars(req, res, url, parts, now) {
     if (action === 'input') { cars.inputCars(r, body.playerId, body.steer, body.throttle); return send(res, 200, { ok: true }); }
     if (action === 'start') { cars.startCars(r, body.playerId, now); return send(res, 200, { ok: true }); }
   }
-  return send(res, 404, { error: 'غير موجود' });
+  return send(res, 404, { error: 'Not found' });
 }
 
 let tickCount = 0;

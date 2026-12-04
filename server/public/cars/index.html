@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>تاكسي الأصحاب</title>
+<title>Friends Taxi</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;background:#fdf7ff;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;color:#1d1b20;overflow:hidden;touch-action:none}
@@ -12,33 +12,39 @@
   h1{margin:24px 0 4px;font-size:28px}
   .sub{margin:0 0 18px;color:#555}
   .card{width:100%;max-width:420px}
-  input{width:100%;padding:14px;font-size:17px;border:1px solid #79747e;border-radius:6px;background:#fff;margin:6px 0;text-align:right}
+  input{width:100%;padding:14px;font-size:17px;border:1px solid #79747e;border-radius:6px;background:#fff;margin:6px 0;text-align:left}
   button{font:inherit;cursor:pointer}
-  .btn{width:100%;padding:13px;border-radius:24px;border:0;background:#65558f;color:#fff;font-size:16px;margin:6px 0}
-  .btn.alt{background:#fff;color:#65558f;border:1px solid #79747e}
+  .btn{width:100%;height:54px;border-radius:16px;border:0;background:linear-gradient(180deg,#7b61ff,#5a3fe0);color:#fff;font-size:17px;font-weight:700;letter-spacing:.3px;margin:8px 0;box-shadow:0 4px 0 #3f2ab0,0 8px 16px rgba(90,63,224,.3);transition:transform .08s,box-shadow .08s}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #3f2ab0}
+  .btn.alt{background:#fff;color:#5a3fe0;border:2px solid #5a3fe0;box-shadow:0 4px 0 #cfc6f7}
   .btn:disabled{opacity:.5}
   .err{color:#b3261e;min-height:20px;font-size:14px}
   .back{align-self:flex-start;color:#65558f;text-decoration:none;margin-bottom:6px}
   .swatches{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
-  .sw{width:38px;height:38px;border-radius:50%;border:3px solid #ddd}
-  .sw.sel{border-color:#65558f;box-shadow:0 0 0 2px #fff inset}
+  .sw{width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #cfcad8}
+  .sw.sel{box-shadow:0 0 0 4px #5a3fe0}
   .types{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:8px 0}
-  .ty{padding:10px 4px;border:1px solid #cac4d0;border-radius:10px;background:#fff;font-size:14px;direction:ltr}
-  .ty.sel{border:2px solid #65558f;background:#e8def8;font-weight:700}
+  .ty{height:48px;padding:0 4px;border:2px solid #e2dcee;border-radius:14px;background:#fff;font-size:15px;font-weight:600;color:#3b3550}
+  .ty.sel{border-color:#5a3fe0;background:#ece6ff;color:#3f2ab0}
   .pl{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#fff;border:1px solid #e0dbe6;border-radius:10px;margin:6px 0}
   .dot{width:18px;height:18px;border-radius:50%;border:1px solid #888}
   .code{font-size:34px;letter-spacing:6px;font-weight:700;text-align:center;direction:ltr;color:#65558f}
   #game{position:absolute;inset:0;display:none}
   #game.on{display:block}
   canvas{position:absolute;inset:0;width:100%;height:100%}
-  #hud{align-items:flex-start;position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:6px;pointer-events:none;direction:rtl}
+  #hud{align-items:flex-start;position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;gap:6px;pointer-events:none;direction:ltr}
   .chip{background:rgba(255,255,255,.88);border-radius:12px;padding:5px 9px;font-size:13px;line-height:1.35}
   #msg{position:absolute;top:70px;left:0;right:0;text-align:center;pointer-events:none}
   #msg span{background:rgba(0,0,0,.65);color:#fff;border-radius:14px;padding:6px 14px;font-size:15px}
-  #pad{position:absolute;bottom:14px;left:0;right:0;display:none;justify-content:space-between;padding:0 14px;direction:ltr}
+  #pad{position:absolute;bottom:18px;left:0;right:0;display:none;justify-content:space-between;align-items:flex-end;padding:0 16px;direction:ltr}
   #pad.on{display:flex}
-  .pb{width:74px;height:74px;border-radius:50%;border:0;background:rgba(101,85,143,.82);color:#fff;font-size:30px;margin:0 5px;user-select:none;-webkit-user-select:none}
-  .pb.on{background:#b0a0e6}
+  #pad .grp{display:flex;gap:12px;align-items:flex-end}
+  .pb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px solid rgba(255,255,255,.85);color:#fff;font-weight:800;font-size:12px;letter-spacing:1px;user-select:none;-webkit-user-select:none;box-shadow:0 5px 14px rgba(0,0,0,.35);transition:transform .06s,filter .06s}
+  .pb svg{width:30px;height:30px;fill:#fff}
+  .pb.steer{width:88px;height:88px;border-radius:26px;background:rgba(24,24,40,.62)}
+  .pb.gas{width:104px;height:104px;border-radius:30px;background:linear-gradient(180deg,#38d46b,#14a043)}
+  .pb.brake{width:84px;height:84px;border-radius:26px;background:linear-gradient(180deg,#ff6b5e,#d4372b)}
+  .pb.on{transform:scale(.93);filter:brightness(1.25)}
   #results{position:absolute;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center}
   #results.on{display:flex}
   #results .card{background:#fff;border-radius:18px;padding:18px;max-width:340px}
@@ -46,30 +52,30 @@
 </head>
 <body>
 <div class="screen on" id="home">
-  <a class="back" href="/">→ الرجوع للموقع</a>
-  <h1>🚖 تاكسي الأصحاب</h1>
-  <p class="sub">لحد 4 لاعبين، وصّلوا الركاب قبل بعض</p>
+  <a class="back" href="/">← Back to the site</a>
+  <h1>Friends Taxi</h1>
+  <p class="sub">Up to 4 players. Deliver the most passengers to win.</p>
   <div class="card">
-    <input id="name" maxlength="16" placeholder="اسمك">
-    <button class="btn" id="create">أنشئ غرفة جديدة</button>
+    <input id="name" maxlength="16" placeholder="Your name">
+    <button class="btn" id="create">Create a room</button>
     <hr style="border:0;border-top:1px solid #ddd;margin:14px 0">
-    <input id="codeIn" maxlength="4" placeholder="كود الغرفة (4 حروف)" style="direction:ltr;text-align:center;text-transform:uppercase">
-    <button class="btn alt" id="join">ادخل الغرفة</button>
+    <input id="codeIn" maxlength="4" placeholder="Room code (4 letters)" style="text-align:center;text-transform:uppercase">
+    <button class="btn alt" id="join">Join room</button>
     <div class="err" id="homeErr"></div>
   </div>
 </div>
 
 <div class="screen" id="lobby">
   <div class="card">
-    <div class="sub" style="text-align:center;margin:10px 0 0">كود الغرفة، ابعته لصحابك</div>
+    <div class="sub" style="text-align:center;margin:10px 0 0">Room code. Share it with your friends</div>
     <div class="code" id="lcode"></div>
-    <h3 style="margin:14px 0 4px">اللاعبين</h3>
+    <h3 style="margin:14px 0 4px">Players</h3>
     <div id="plist"></div>
-    <h3 style="margin:14px 0 4px">لون عربيتك</h3>
+    <h3 style="margin:14px 0 4px">Car color</h3>
     <div class="swatches" id="swatches"></div>
-    <h3 style="margin:10px 0 4px">نوع عربيتك</h3>
+    <h3 style="margin:10px 0 4px">Car model</h3>
     <div class="types" id="types"></div>
-    <button class="btn" id="start">ابدأ اللعبة</button>
+    <button class="btn" id="start">Start game</button>
     <div class="err" id="lobbyErr"></div>
     <div class="sub" id="waitMsg" style="text-align:center"></div>
   </div>
@@ -80,13 +86,13 @@
   <div id="hud"><div class="chip" id="hudScore"></div><div class="chip" id="hudTime"></div></div>
   <div id="msg"><span id="msgText"></span></div>
   <div id="pad">
-    <div><button class="pb" id="bL">◀</button><button class="pb" id="bR">▶</button></div>
-    <div><button class="pb" id="bB">▼</button><button class="pb" id="bG">▲</button></div>
+    <div class="grp"><button class="pb steer" id="bL"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 2.2-2.2L11.9 12l5.8-5.8z"/></svg>LEFT</button><button class="pb steer" id="bR"><svg viewBox="0 0 24 24"><path d="m8.5 4-2.2 2.2L12.1 12l-5.8 5.8L8.5 20l8-8z"/></svg>RIGHT</button></div>
+    <div class="grp"><button class="pb brake" id="bB"><svg viewBox="0 0 24 24"><path d="m12 20 8-8-2.2-2.2L12 15.6 6.2 9.8 4 12z"/></svg>BRAKE</button><button class="pb gas" id="bG"><svg viewBox="0 0 24 24"><path d="M12 4 4 12l2.2 2.2L12 8.4l5.8 5.8L20 12z"/></svg>GAS</button></div>
   </div>
   <div id="results"><div class="card">
     <h2 style="margin:0 0 8px;text-align:center" id="resTitle"></h2>
     <div id="resList"></div>
-    <button class="btn" id="again">لعب تاني</button>
+    <button class="btn" id="again">Play again</button>
     <div class="sub" id="againMsg" style="text-align:center;margin:0"></div>
   </div></div>
 </div>
@@ -97,7 +103,7 @@ const $ = (id) => document.getElementById(id);
 const COLORS = ['#e53935','#1e88e5','#43a047','#fdd835','#fb8c00','#8e24aa','#ffffff','#212121'];
 const TYPES = [['mercedes','Mercedes'],['bmw','BMW'],['audi','Audi'],['porsche','Porsche'],['lamborghini','Lamborghini'],['toyota','Toyota']];
 const ROADS = [300,900,1500,2100], HALF = 80;
-const LAND = [['المطار',600,300],['المول',1200,300],['الجامعة',1800,300],['المستشفى',300,1200],['الفندق',2100,1200],['المحطة',600,2100],['النادي',1200,2100],['الكورنيش',1800,2100]];
+const LAND = [['Airport',600,300],['Mall',1200,300],['University',1800,300],['Hospital',300,1200],['Hotel',2100,1200],['Station',600,2100],['Club',1200,2100],['Waterfront',1800,2100]];
 let S = null, me = null, code = null, es = null, snapAt = 0;
 const render = new Map(); // id -> {x,y,a}
 const input = { steer: 0, throttle: 0 }; let lastSent = '';
@@ -105,7 +111,7 @@ const input = { steer: 0, throttle: 0 }; let lastSent = '';
 async function api(path, body) {
   const r = await fetch('/api/cars' + path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json();
-  if (!r.ok) throw new Error(j.error || 'حصل خطأ');
+  if (!r.ok) throw new Error(j.error || 'Something went wrong');
   return j;
 }
 function show(id) {
@@ -148,7 +154,7 @@ function onState() {
     $('swatches').querySelectorAll('button').forEach((b) => b.onclick = () => cfg({ color: b.dataset.c }));
     $('types').querySelectorAll('button').forEach((b) => b.onclick = () => cfg({ type: b.dataset.t }));
     $('start').style.display = S.isHost ? '' : 'none';
-    $('waitMsg').textContent = S.isHost ? 'ابدأ لما صحابك يدخلوا (لحد 4 لاعبين)' : 'مستنيين اللي عمل الغرفة يبدأ...';
+    $('waitMsg').textContent = S.isHost ? 'Start when your friends have joined (up to 4 players)' : 'Waiting for the host to start...';
   } else {
     if (lastPhase === 'lobby' || lastPhase === '') { show('game'); resize(); }
     if (S.phase === 'finished') showResults(); else $('results').classList.remove('on');
@@ -160,10 +166,10 @@ function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;
 function showResults() {
   const sorted = [...S.players].sort((a, b) => b.score - a.score);
   const won = S.winnerIds.includes(me);
-  $('resTitle').textContent = won ? '🏆 كسبت!' : 'خلصت اللعبة';
-  $('resList').innerHTML = sorted.map((p, i) => `<div class="pl"><b>${i + 1}</b><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b>${S.winnerIds.includes(p.id) ? ' 🏆' : ''}<span style="margin-inline-start:auto"><b>${p.score}</b> راكب</span></div>`).join('');
+  $('resTitle').textContent = won ? 'You win!' : 'Game over';
+  $('resList').innerHTML = sorted.map((p, i) => `<div class="pl"><b>${i + 1}</b><span class="dot" style="background:${p.color}"></span><b>${esc(p.name)}</b>${S.winnerIds.includes(p.id) ? ' 🏆' : ''}<span style="margin-inline-start:auto"><b>${p.score}</b> delivered</span></div>`).join('');
   $('again').style.display = S.isHost ? '' : 'none';
-  $('againMsg').textContent = S.isHost ? '' : 'مستنيين اللي عمل الغرفة يبدأ جولة جديدة';
+  $('againMsg').textContent = S.isHost ? '' : 'Waiting for the host to start a new round';
   $('results').classList.add('on');
 }
 
@@ -265,7 +271,7 @@ function frame(now) {
     ctx.fillStyle = '#ff7043'; ctx.beginPath(); ctx.arc(q.x, q.y - 8, 7, 0, 7); ctx.fill();
     ctx.fillStyle = '#1565c0'; ctx.fillRect(q.x - 6, q.y - 1, 12, 14);
     ctx.font = 'bold 16px system-ui,Arial'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
-    const t = '← ' + LAND[q.dest][0]; ctx.strokeText(t, q.x, q.y - 30); ctx.fillText(t, q.x, q.y - 30);
+    const t = 'to ' + LAND[q.dest][0]; ctx.strokeText(t, q.x, q.y - 30); ctx.fillText(t, q.x, q.y - 30);
   }
   // cars
   for (const p of S.players) {
@@ -273,9 +279,9 @@ function frame(now) {
     carShape(ctx, r.x, r.y, r.a, p.color);
     ctx.font = 'bold 14px system-ui,Arial'; ctx.textAlign = 'center';
     ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.lineWidth = 3; ctx.fillStyle = '#fff';
-    ctx.strokeText(p.name + (p.id === me ? ' (أنت)' : ''), r.x, r.y - 34); ctx.fillText(p.name + (p.id === me ? ' (أنت)' : ''), r.x, r.y - 34);
+    ctx.strokeText(p.name + (p.id === me ? ' (you)' : ''), r.x, r.y - 34); ctx.fillText(p.name + (p.id === me ? ' (you)' : ''), r.x, r.y - 34);
     ctx.font = '12px system-ui,Arial'; ctx.fillStyle = '#ffeb3b';
-    ctx.strokeText(p.label + (p.pax !== null ? ' + راكب' : ''), r.x, r.y - 20); ctx.fillText(p.label + (p.pax !== null ? ' + راكب' : ''), r.x, r.y - 20);
+    ctx.strokeText(p.label + (p.pax !== null ? ' + passenger' : ''), r.x, r.y - 20); ctx.fillText(p.label + (p.pax !== null ? ' + passenger' : ''), r.x, r.y - 20);
   }
   // arrow to target
   if (me_) {
@@ -301,9 +307,9 @@ function frame(now) {
   // hud
   const sorted = [...S.players].sort((a, b) => b.score - a.score);
   $('hudScore').innerHTML = sorted.map((p) => `<span style="color:${p.color === '#ffffff' ? '#999' : p.color}">●</span> ${esc(p.name)}: <b>${p.score}</b>`).join('<br>');
-  $('hudTime').innerHTML = '⏱ ' + S.timeLeft + ' ث';
+  $('hudTime').innerHTML = 'Time: ' + S.timeLeft +  's';
   let m = '';
-  if (S.phase === 'playing' && me_) m = me_.pax !== null ? 'وصّل الراكب: ' + LAND[me_.pax][0] : 'روح لأقرب راكب (الدايرة الصفرا)';
+  if (S.phase === 'playing' && me_) m = me_.pax !== null ? 'Drop off at: ' + LAND[me_.pax][0] : 'Drive to the nearest passenger (yellow circle)';
   $('msgText').textContent = m; $('msg').style.display = m ? '' : 'none';
 }
 requestAnimationFrame(frame);

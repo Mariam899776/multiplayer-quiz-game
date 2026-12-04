@@ -13,19 +13,19 @@ function room() {
 test('max 4 players, only host starts', () => {
   const { r, b } = room();
   cars.joinCars(r, 'رابع', 0);
-  assert.throws(() => cars.joinCars(r, 'خامس', 0), /مليانة/);
-  assert.throws(() => cars.startCars(r, b, 0), /بس يبدأ/);
+  assert.throws(() => cars.joinCars(r, 'خامس', 0), /full/);
+  assert.throws(() => cars.startCars(r, b, 0), /Only the host/);
   cars.startCars(r, r.hostId, 0);
   assert.equal(r.phase, 'playing');
-  assert.throws(() => cars.joinCars(r, 'متأخر', 0), /بدأت/);
+  assert.throws(() => cars.joinCars(r, 'متأخر', 0), /already started/);
 });
 
 test('color and car type can change, bad values rejected', () => {
   const { r, a } = room();
   cars.configCars(r, a, { color: '#1e88e5', type: 'porsche' });
   assert.equal(cars.viewCars(r, a).players[0].label, 'Porsche');
-  assert.throws(() => cars.configCars(r, a, { type: 'ufo' }), /نوع/);
-  assert.throws(() => cars.configCars(r, a, { color: 'pink' }), /لون/);
+  assert.throws(() => cars.configCars(r, a, { type: 'ufo' }), /model/);
+  assert.throws(() => cars.configCars(r, a, { color: 'pink' }), /color/);
 });
 
 test('real brands exist', () => {
