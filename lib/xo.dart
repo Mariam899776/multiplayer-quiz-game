@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'models.dart';
+import 'xo_bot.dart';
 
 const xColor = Colors.white;
 final oColor = Colors.red.shade700;
@@ -84,6 +85,14 @@ class _XoHomeScreenState extends State<XoHomeScreen> {
                 onPressed: busy ? null : () => _enter(() => widget.api.joinXo(code.text, name.text.trim())),
                 icon: const Icon(Icons.login),
                 label: const Text('Join room'),
+              ),
+              const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
+              OutlinedButton.icon(
+                key: const Key('xoBotHomeButton'),
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const XoBotScreen())),
+                icon: const Icon(Icons.smart_toy_outlined),
+                label: const Text('Play vs computer (offline)'),
               ),
             ],
           ),

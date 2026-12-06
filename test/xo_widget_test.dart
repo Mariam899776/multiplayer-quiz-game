@@ -35,7 +35,7 @@ void main() {
         home: XoRoomScreen(api: Api('http://t', client: client), code: 'ABCD', playerId: 'x1')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('دورك'), findsOneWidget);
+    expect(find.text('Your turn'), findsOneWidget);
     await tester.tap(find.byKey(const Key('cell2')));
     await tester.pump();
     expect(moved, 2);

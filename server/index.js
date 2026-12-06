@@ -6,6 +6,7 @@ const path = require('path');
 const game = require('./game');
 const xo = require('./xo');
 const cars = require('./cars');
+const solo = require('./solo');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -61,7 +62,8 @@ async function handleApi(req, res, url) {
     res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
     return res.end();
   }
-  if (parts[1] === 'health') return send(res, 200, { ok: true, rooms: rooms.size });
+  if (parts[1] === 'health') return send(res, 200, { ok: true, rooms: rooms.size, solo: solo.stats() });
+  if (parts[1] === 'solo') return handleSolo(req, res, parts, now);
   if (parts[1] === 'cars') return handleCars(req, res, url, parts, now);
   if (parts[1] === 'xo') return handleXo(req, res, url, parts, now);
   if (parts[1] !== 'rooms') return send(res, 404, { error: 'Not found' });
@@ -100,6 +102,21 @@ async function handleApi(req, res, url) {
   return send(res, 404, { error: 'Not found' });
 }
 
+
+// Results from solo games played offline. The app posts them here when the
+// connection comes back.
+async function handleSolo(req, res, parts, now) {
+  if (parts[2] === 'results' && req.method === 'POST') {
+    const body = await readBody(req);
+    if (!Array.isArray(body.results)) throw new game.GameError('results must be a list');
+    const accepted = solo.addResults(body.results, now);
+    return send(res, 200, { accepted, stats: solo.stats() });
+  }
+  if (parts[2] === 'leaderboard' && req.method === 'GET') {
+    return send(res, 200, { leaderboard: solo.leaderboard(10), stats: solo.stats() });
+  }
+  return send(res, 404, { error: 'Not found' });
+}
 
 async function handleCars(req, res, url, parts, now) {
   if (parts.length === 2 && req.method === 'POST') {
@@ -193,7 +210,11 @@ function serveStatic(req, res, url) {
   if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
+    const headers = { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' };
+    // The service worker must be re-checked on every load so a new build's
+    // offline copy replaces the old one.
+    if (rel === '/sw.js') headers['Cache-Control'] = 'no-cache';
+    res.writeHead(200, headers);
     res.end(data);
   });
 }

@@ -1,8 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'connectivity.dart';
 import 'models.dart';
+import 'solo.dart';
+import 'store.dart';
+import 'sync.dart';
 import 'xo.dart';
+import 'xo_bot.dart';
 
 void main() {
   // On the web the page origin is the server. For local dev use --dart-define=API=http://localhost:3000
@@ -12,15 +17,60 @@ void main() {
 
 const seed = Color(0xFFA50D16);
 
-class QuizApp extends StatelessWidget {
+class QuizApp extends StatefulWidget {
   final Api api;
   const QuizApp({super.key, required this.api});
+  @override
+  State<QuizApp> createState() => _QuizAppState();
+}
+
+class _QuizAppState extends State<QuizApp> {
+  late final Connectivity connectivity = Connectivity(widget.api);
+  late final ResultStore store = ResultStore();
+  final messenger = GlobalKey<ScaffoldMessengerState>();
+  bool _wasOnline = true;
+
+  @override
+  void initState() {
+    super.initState();
+    connectivity.addListener(_onConnectivityChange);
+    connectivity.start();
+    _wasOnline = connectivity.online;
+    // Results left over from a round played offline last time.
+    _syncNow();
+  }
+
+  @override
+  void dispose() {
+    connectivity.removeListener(_onConnectivityChange);
+    connectivity.dispose();
+    super.dispose();
+  }
+
+  /// Results finished offline go to the server the moment it is reachable.
+  Future<void> _onConnectivityChange() async {
+    final online = connectivity.online;
+    final cameBack = online && !_wasOnline;
+    _wasOnline = online;
+    if (!cameBack) return;
+    await _syncNow();
+  }
+
+  Future<void> _syncNow() async {
+    final sent = await syncPendingResults(widget.api, store);
+    if (sent > 0 && mounted) {
+      messenger.currentState?.showSnackBar(SnackBar(
+        content: Text(sent == 1 ? 'Your offline result is synced' : '$sent offline results are synced'),
+      ));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Quiz Duel',
       debugShowCheckedModeBanner: false,
+      scaffoldMessengerKey: messenger,
       locale: const Locale('en'),
       builder: (context, child) =>
           Directionality(textDirection: TextDirection.ltr, child: child!),
@@ -32,19 +82,49 @@ class QuizApp extends StatelessWidget {
         useMaterial3: true,
         fontFamily: 'Roboto',
       ),
-      home: Uri.base.queryParameters['game'] == 'xo' ? XoHomeScreen(api: api) : HomeScreen(api: api),
+      home: Uri.base.queryParameters['game'] == 'xo'
+          ? XoHomeScreen(api: widget.api)
+          : HomeScreen(api: widget.api, store: store, connectivity: connectivity),
     );
   }
 }
 
 void showError(BuildContext context, Object e) {
-  ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(e.toString())));
+  final text = e is ApiException ? e.message : e.toString();
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// Shown when the server cannot be reached. The offline games stay available.
+class OfflineBanner extends StatelessWidget {
+  const OfflineBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF2A0A0D),
+        border: Border.all(color: const Color(0xFFA50D16), width: 1.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(children: [
+        Icon(Icons.wifi_off_rounded, size: 20, color: Color(0xFFE0555D)),
+        SizedBox(width: 10),
+        Expanded(
+          child: Text('You are offline. Solo and XO vs computer still work.',
+              key: Key('offlineBanner')),
+        ),
+      ]),
+    );
+  }
 }
 
 class HomeScreen extends StatefulWidget {
   final Api api;
-  const HomeScreen({super.key, required this.api});
+  final ResultStore store;
+  final Connectivity connectivity;
+  const HomeScreen({super.key, required this.api, required this.store, required this.connectivity});
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -53,6 +133,25 @@ class _HomeScreenState extends State<HomeScreen> {
   final name = TextEditingController();
   final code = TextEditingController();
   bool busy = false;
+  SoloResult? best;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.store.lastName().then((n) {
+      if (mounted && n.isNotEmpty && name.text.isEmpty) name.text = n;
+    });
+    widget.store.best().then((b) {
+      if (mounted) setState(() => best = b);
+    });
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    code.dispose();
+    super.dispose();
+  }
 
   Future<void> _enter(Future<({String code, String playerId})> Function() action) async {
     if (name.text.trim().isEmpty) {
@@ -65,6 +164,9 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => RoomScreen(api: widget.api, code: r.code, playerId: r.playerId)));
+    } on NetworkException {
+      widget.connectivity.markOffline();
+      if (mounted) showError(context, 'No internet right now. Solo and XO vs computer still work.');
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -72,64 +174,109 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _solo() {
+    Navigator.of(context)
+        .push(MaterialPageRoute(
+          builder: (_) => SoloSetupScreen(
+              api: widget.api, store: widget.store, initialName: name.text.trim()),
+        ))
+        .then((_) {
+      widget.store.best().then((b) {
+        if (mounted) setState(() => best = b);
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            shrinkWrap: true,
-            children: [
-              Icon(Icons.emoji_events_rounded, size: 84, color: scheme.primary),
-              const SizedBox(height: 8),
-              Text('Quiz Duel',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 4),
-              const Text('Fast questions. The quickest and smartest wins',
-                  textAlign: TextAlign.center),
-              const SizedBox(height: 28),
-              TextField(
-                key: const Key('nameField'),
-                controller: name,
-                maxLength: 16,
-                decoration: const InputDecoration(labelText: 'Your name', border: OutlineInputBorder()),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: ListenableBuilder(
+              listenable: widget.connectivity,
+              builder: (context, _) => ListView(
+                padding: const EdgeInsets.all(24),
+                shrinkWrap: true,
+                children: [
+                  if (!widget.connectivity.online) const OfflineBanner(),
+                  Icon(Icons.emoji_events_rounded, size: 84, color: scheme.primary),
+                  const SizedBox(height: 8),
+                  Text('Quiz Duel',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  const Text('Fast questions. The quickest and smartest wins', textAlign: TextAlign.center),
+                  const SizedBox(height: 20),
+                  TextField(
+                    key: const Key('nameField'),
+                    controller: name,
+                    maxLength: 16,
+                    decoration: const InputDecoration(labelText: 'Your name', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 4),
+                  FilledButton.icon(
+                    key: const Key('soloButton'),
+                    onPressed: busy ? null : _solo,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Play solo (works offline)'),
+                  ),
+                  if (best != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Best solo score: ${best!.score} · ${best!.correct}/${best!.total}',
+                        key: const Key('bestSolo'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
+                  Text('Play with friends', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  FilledButton.tonalIcon(
+                    key: const Key('createButton'),
+                    onPressed: busy ? null : () => _enter(() => widget.api.createRoom(name.text.trim())),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Create a new room'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('codeField'),
+                    controller: code,
+                    maxLength: 4,
+                    textCapitalization: TextCapitalization.characters,
+                    textDirection: TextDirection.ltr,
+                    decoration: const InputDecoration(labelText: 'Room code (4 letters)', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 4),
+                  OutlinedButton.icon(
+                    key: const Key('joinButton'),
+                    onPressed: busy ? null : () => _enter(() => widget.api.joinRoom(code.text, name.text.trim())),
+                    icon: const Icon(Icons.login),
+                    label: const Text('Join room'),
+                  ),
+                  const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
+                  FilledButton.tonalIcon(
+                    key: const Key('xoButton'),
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => XoHomeScreen(api: widget.api))),
+                    icon: const Icon(Icons.grid_3x3),
+                    label: const Text('Play XO with a friend'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const Key('xoBotButton'),
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => const XoBotScreen())),
+                    icon: const Icon(Icons.smart_toy_outlined),
+                    label: const Text('Play XO vs computer (offline)'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                key: const Key('createButton'),
-                onPressed: busy ? null : () => _enter(() => widget.api.createRoom(name.text.trim())),
-                icon: const Icon(Icons.add),
-                label: const Text('Create a new room'),
-              ),
-              const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
-              TextField(
-                key: const Key('codeField'),
-                controller: code,
-                maxLength: 4,
-                textCapitalization: TextCapitalization.characters,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(labelText: 'Room code (4 letters)', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                key: const Key('joinButton'),
-                onPressed: busy ? null : () => _enter(() => widget.api.joinRoom(code.text, name.text.trim())),
-                icon: const Icon(Icons.login),
-                label: const Text('Join room'),
-              ),
-              const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Divider()),
-              FilledButton.tonalIcon(
-                key: const Key('xoButton'),
-                onPressed: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => XoHomeScreen(api: widget.api))),
-                icon: const Icon(Icons.grid_3x3),
-                label: const Text('Play XO with a friend'),
-              ),
-            ],
+            ),
           ),
         ),
       ),
