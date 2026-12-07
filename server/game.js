@@ -1,6 +1,6 @@
 'use strict';
 // Pure game logic. No I/O, so it can be tested with a fake clock.
-const QUESTIONS = require('./questions');
+const qbank = require('./qbank');
 
 const QUESTION_MS = 15000; // time to answer
 const REVEAL_MS = 4000; // time showing the right answer
@@ -67,8 +67,9 @@ function startGame(room, playerId, rounds, now, rnd = Math.random) {
   if (room.hostId !== playerId) throw new GameError('Only the host can start the game');
   if (room.phase !== 'lobby') throw new GameError('The game has already started');
   if (room.players.length < 2) throw new GameError('At least two players are needed');
-  const n = Math.max(3, Math.min(Number(rounds) || 8, QUESTIONS.length));
-  room.questions = shuffle(QUESTIONS, rnd).slice(0, n);
+  const bank = qbank.list();
+  const n = Math.max(3, Math.min(Number(rounds) || 8, bank.length));
+  room.questions = shuffle(bank, rnd).slice(0, n);
   room.index = 0;
   room.phase = 'question';
   room.phaseStart = now;
