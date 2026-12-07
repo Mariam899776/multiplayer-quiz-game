@@ -1,0 +1,66 @@
+// Owner login for the question admin page.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+const FILE = path.join(DIR, 'admin.json');
+const HOURS = 12;
+const sessions = new Map();
+const attempts = new Map();
+
+function readSaved() { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return {}; } }
+function writeSaved(obj) { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(obj)); }
+
+function hash(password, salt) {
+  const s = salt || crypto.randomBytes(16).toString('hex');
+  return { salt: s, hash: crypto.pbkdf2Sync(String(password), s, 120000, 32, 'sha256').toString('hex') };
+}
+function isSet() { return Boolean(process.env.ADMIN_PASSWORD) || Boolean(readSaved().hash); }
+
+function setPassword(password) {
+  if (typeof password !== 'string' || password.length < 6) return 'The password needs at least 6 characters.';
+  const { salt, hash: h } = hash(password);
+  writeSaved({ salt, hash: h, setAt: new Date().toISOString() });
+  return null;
+}
+function passwordOk(password) {
+  const given = String(password || '');
+  if (!given) return false;
+  if (process.env.ADMIN_PASSWORD) {
+    const a = crypto.createHash('sha256').update(given).digest();
+    const b = crypto.createHash('sha256').update(process.env.ADMIN_PASSWORD).digest();
+    return crypto.timingSafeEqual(a, b);
+  }
+  const saved = readSaved();
+  if (!saved.hash) return false;
+  const got = hash(given, saved.salt).hash;
+  return crypto.timingSafeEqual(Buffer.from(got, 'hex'), Buffer.from(saved.hash, 'hex'));
+}
+function tooMany(ip) {
+  const now = Date.now();
+  const list = (attempts.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
+  list.push(now);
+  attempts.set(ip, list);
+  return list.length > 10;
+}
+function issue() { const t = crypto.randomBytes(24).toString('hex'); sessions.set(t, Date.now() + HOURS * 3600e3); return t; }
+function cookie(req, value, maxAge) {
+  const secure = String(req.headers['x-forwarded-proto'] || '') === 'https';
+  return 'qz_admin=' + encodeURIComponent(value) + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + maxAge + (secure ? '; Secure' : '');
+}
+function tokenOf(req) {
+  const m = /(?:^|;\s*)qz_admin=([^;]+)/.exec(req.headers.cookie || '');
+  return m ? decodeURIComponent(m[1]) : '';
+}
+function authed(req) {
+  const t = tokenOf(req);
+  if (!t) return false;
+  const exp = sessions.get(t);
+  if (!exp || exp < Date.now()) { sessions.delete(t); return false; }
+  return true;
+}
+function logout(req) { const t = tokenOf(req); if (t) sessions.delete(t); }
+
+module.exports = { isSet, setPassword, passwordOk, tooMany, issue, cookie, authed, logout };
