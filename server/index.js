@@ -7,6 +7,8 @@ const game = require('./game');
 const xo = require('./xo');
 const cars = require('./cars');
 const solo = require('./solo');
+const qbank = require('./qbank');
+const adminAuth = require('./admin-auth');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
@@ -54,7 +56,41 @@ function cleanup(now) {
   for (const [code, g] of xoRooms) if (now - g.touchedAt > ROOM_TTL_MS) xoRooms.delete(code);
 }
 
+// ---- owner admin: questions ----
+async function handleAdmin(req, res, url) {
+  const p = url.pathname;
+  if (p === '/api/admin/state') return send(res, 200, { passwordSet: adminAuth.isSet(), authed: adminAuth.authed(req) });
+  if (p === '/api/admin/login') {
+    const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+    if (adminAuth.tooMany(ip)) return send(res, 429, { error: 'Too many attempts. Wait 10 minutes.' });
+    const b = await readBody(req);
+    if (!adminAuth.isSet()) {
+      const err = adminAuth.setPassword(String(b.password || ''));
+      if (err) return send(res, 400, { error: err });
+    } else if (!adminAuth.passwordOk(b.password)) {
+      return send(res, 401, { error: 'Wrong password.' });
+    }
+    res.setHeader('Set-Cookie', adminAuth.cookie(req, adminAuth.issue(), 43200));
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/admin/logout') {
+    adminAuth.logout(req);
+    res.setHeader('Set-Cookie', adminAuth.cookie(req, '', 0));
+    return send(res, 200, { ok: true });
+  }
+  if (!adminAuth.authed(req)) return send(res, 401, { error: 'Please sign in.' });
+  if (p === '/api/admin/questions' && req.method === 'GET') return send(res, 200, { questions: qbank.list() });
+  if (p === '/api/admin/questions' && req.method === 'PUT') {
+    const b = await readBody(req);
+    const { errors, rows } = qbank.validate(b.questions);
+    if (errors.length) return send(res, 400, { errors });
+    return send(res, 200, { questions: qbank.save(rows) });
+  }
+  return send(res, 404, { error: 'Not found.' });
+}
+
 async function handleApi(req, res, url) {
+  if (url.pathname.startsWith('/api/admin')) return handleAdmin(req, res, url);
   const now = Date.now();
   cleanup(now);
   const parts = url.pathname.split('/').filter(Boolean); // api rooms [code] [action]
@@ -206,6 +242,7 @@ function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/') rel = '/hub.html';
   if (rel === '/cars' || rel === '/cars/') rel = '/cars/index.html';
+  if (rel === '/admin' || rel === '/admin/') rel = '/admin.html';
   const file = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!file.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
