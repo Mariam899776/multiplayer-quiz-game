@@ -36,6 +36,29 @@ Built with **Flutter (Dart)** for the app and a small **Node.js** server for the
 | POST | `/api/xo/:code/rematch` | start another round `{playerId}` |
 | GET | `/api/xo/:code?playerId=` | current XO state |
 
+## Admin dashboard
+
+`/admin` is the question bank editor. It needs a password:
+
+```
+cd server
+ADMIN_PASSWORD=choose-a-password npm start
+```
+
+- If `ADMIN_PASSWORD` is not set, the first visit to `/admin` asks you to create a password once; the hash (PBKDF2-SHA256, 100k rounds, per-user salt) is stored in `server/data/admin.json`.
+- Sign-in sets an HttpOnly session cookie for 8 hours. Five wrong passwords from the same IP locks sign-in for 10 minutes.
+- Every admin API call is checked on the server, not in the page: `/api/admin/questions` returns 401 without a valid session.
+- Edit the questions the game deals: write the question, give two to four choices, pick the correct one. Add, delete and reorder freely, then Save. The game reads the bank on every new round, so changes apply to the next game without a restart.
+- The bank starts from the built-in list in `server/questions.js` and is copied to `server/data/questions.json` on first run. Delete that file to reset.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/api/admin/state` | is a password set, is this session signed in |
+| POST | `/api/admin/login` | sign in `{password}` |
+| POST | `/api/admin/logout` | clear the session |
+| GET | `/api/admin/questions` | list the bank (auth required) |
+| PUT | `/api/admin/questions` | replace the bank `{questions:[{q,c:[...],a}]}` (auth required, validated) |
+
 ## Run it locally
 
 ```
@@ -55,4 +78,4 @@ flutter build web --release
 
 ## Notes
 
-Rooms live in memory and expire after 2 hours without activity, so a server restart clears them. There are no accounts and no data is stored.
+Rooms live in memory and expire after 2 hours without activity, so a server restart clears them. Players have no accounts. The only stored data is the admin password hash and the question bank, both in `server/data/` (git-ignored).
