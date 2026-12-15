@@ -10,6 +10,8 @@ There is also a real-time car game, **Friends Taxi** (`/cars/`): up to 4 friends
 
 Built with **Flutter (Dart)** for the app and a small **Node.js** server for the game rooms.
 
+![The live site](docs/screenshot.png)
+
 ## How it works
 
 - `lib/` Flutter app (Arabic, right-to-left): home, lobby, question and results screens, plus an API client.
