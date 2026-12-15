@@ -36,9 +36,25 @@ const MIME = {
   '.wasm': 'application/wasm', '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2', '.txt': 'text/plain',
 };
 
+// This server also serves the Flutter build, so the normal case is same origin and no
+// CORS header is needed. ALLOWED_ORIGINS is only for a separate dev origin.
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
+
+function allowedOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return '';
+  if (ALLOWED_ORIGINS.includes(origin)) return origin;
+  try {
+    if (req.headers.host && new URL(origin).host === req.headers.host) return origin;
+  } catch (e) {
+    return '';
+  }
+  return '';
+}
+
 function send(res, status, body) {
   const data = JSON.stringify(body);
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(data);
 }
 
@@ -95,7 +111,10 @@ async function handleApi(req, res, url) {
   cleanup(now);
   const parts = url.pathname.split('/').filter(Boolean); // api rooms [code] [action]
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
+    const origin = allowedOrigin(req);
+    const headers = { 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Vary': 'Origin' };
+    if (origin) headers['Access-Control-Allow-Origin'] = origin;
+    res.writeHead(204, headers);
     return res.end();
   }
   if (parts[1] === 'health') return send(res, 200, { ok: true, rooms: rooms.size, solo: solo.stats() });
@@ -171,7 +190,7 @@ async function handleCars(req, res, url, parts, now) {
     const playerId = url.searchParams.get('playerId');
     res.writeHead(200, {
       'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform',
-      Connection: 'keep-alive', 'X-Accel-Buffering': 'no', 'Access-Control-Allow-Origin': '*',
+      Connection: 'keep-alive', 'X-Accel-Buffering': 'no', 'Vary': 'Origin',
     });
     const client = { playerId, push: (str) => res.write('data: ' + str + '\n\n') };
     if (!carClients.has(code)) carClients.set(code, new Set());
@@ -316,6 +335,8 @@ function createServer() {
   startTicker();
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
+    const origin = allowedOrigin(req);
+    if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
     try {
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
       return serveStatic(req, res, url);
