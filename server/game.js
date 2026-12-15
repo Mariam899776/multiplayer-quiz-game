@@ -17,6 +17,8 @@ function shuffle(arr, rnd = Math.random) {
   return a;
 }
 
+// The room code people type to join. The letters I and O are left out so the code
+// cannot be read as 1 and 0, and a taken code is simply rolled again.
 function makeCode(existing, rnd = Math.random) {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   for (;;) {
@@ -77,6 +79,9 @@ function startGame(room, playerId, rounds, now, rnd = Math.random) {
   room.touchedAt = now;
 }
 
+// An answer is accepted only once: the player must be in the room, the question must
+// still be open, and they must not have answered it already. tick() is called before
+// and after so a question that ran out of time is closed first.
 function submitAnswer(room, playerId, choice, now) {
   tick(room, now);
   if (room.phase !== 'question') throw new GameError('There is no open question');
@@ -105,6 +110,8 @@ function reveal(room, now) {
 }
 
 // Advances the room by time. Safe to call repeatedly.
+// The clock. Every request calls this, so a room moves from question to reveal to the
+// next question without needing a timer of its own.
 function tick(room, now) {
   for (;;) {
     if (room.phase === 'question') {
@@ -139,6 +146,8 @@ function leaderboard(room) {
 }
 
 // What a given player is allowed to see. The right answer is hidden during the question.
+// What one player is allowed to see. The right answer is only included once the room
+// is in the reveal phase, so nobody can read it out of the response early.
 function viewFor(room, playerId, now) {
   tick(room, now);
   const view = {
