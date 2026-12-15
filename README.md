@@ -91,6 +91,10 @@ flutter test
 
 The server tests cover the game state machine and the cars mini game. The Flutter tests cover the models and the widgets.
 
+## Architecture
+
+![Architecture](docs/architecture.png)
+
 ## How this was built
 
 I chose the idea, wrote the requirements and decided what shipped.
