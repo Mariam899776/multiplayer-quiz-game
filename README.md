@@ -2,6 +2,8 @@
 
 An online quiz game for friends. One player creates a room and shares a 4-letter code, friends join, and everyone answers the same questions at the same time. Correct answers score 100 points plus up to 50 for speed. The leaderboard shows after every question.
 
+Live: https://quiz-duel-production.up.railway.app
+
 The app also has an online **XO (tic-tac-toe)** game: the room creator plays X (black), the guest plays O (blue), with a win counter and rematch button. The question bank includes country flag questions.
 
 There is also a real-time car game, **Friends Taxi** (`/cars/`): up to 4 friends drive Mercedes, BMW, Audi, Porsche, Lamborghini or Toyota (brand names as text only) around a city, pick up passengers and drop them at landmarks. Most deliveries in 150 seconds wins. The server runs the physics at 30 ticks per second and relays every car over a WebSocket (each device drives its own car so the controls are instant, with Server-Sent Events as a fallback). It is plain HTML canvas, served by the same Node server.
@@ -79,3 +81,20 @@ flutter build web --release
 ## Notes
 
 Rooms live in memory and expire after 2 hours without activity, so a server restart clears them. Players have no accounts. The only stored data is the admin password hash and the question bank, both in `server/data/` (git-ignored).
+
+## Tests
+
+```bash
+cd server && npm test
+flutter test
+```
+
+The server tests cover the game state machine and the cars mini game. The Flutter tests cover the models and the widgets.
+
+## How this was built
+
+I chose the idea, wrote the requirements and decided what shipped.
+An AI assistant wrote a large part of the code with me, including most of the first drafts.
+I reviewed every file, ran the app and the tests, and fixed what broke.
+When something did not match what I wanted, I changed it or had it redone.
+The limits above are things I ran into while testing, not guesses.
