@@ -38,6 +38,16 @@ function passwordOk(password) {
   const got = hash(given, saved.salt).hash;
   return crypto.timingSafeEqual(Buffer.from(got, 'hex'), Buffer.from(saved.hash, 'hex'));
 }
+// The first password may only be created when the deployment's ADMIN_SETUP_TOKEN is
+// presented with it, so the first visitor of a fresh deployment cannot claim the page.
+function setupTokenOk(given) {
+  const expected = process.env.ADMIN_SETUP_TOKEN || '';
+  if (!expected) return false;
+  const a = crypto.createHash('sha256').update(String(given || '')).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
 function tooMany(ip) {
   const now = Date.now();
   const list = (attempts.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
@@ -63,4 +73,5 @@ function authed(req) {
 }
 function logout(req) { const t = tokenOf(req); if (t) sessions.delete(t); }
 
-module.exports = { isSet, setPassword, passwordOk, tooMany, issue, cookie, authed, logout };
+module.exports = {
+  setupTokenOk, isSet, setPassword, passwordOk, tooMany, issue, cookie, authed, logout };

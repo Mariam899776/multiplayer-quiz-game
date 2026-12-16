@@ -49,7 +49,7 @@ cd server
 ADMIN_PASSWORD=choose-a-password npm start
 ```
 
-- If `ADMIN_PASSWORD` is not set, the first visit to `/admin` asks you to create a password once; the hash (PBKDF2-SHA256, 100k rounds, per-user salt) is stored in `server/data/admin.json`.
+- If `ADMIN_PASSWORD` is not set, the first visit to `/admin` asks you to create a password once. That first password is only accepted together with the `ADMIN_SETUP_TOKEN` environment variable, so the first visitor of a fresh deployment cannot claim the page; the hash (PBKDF2-SHA256, 100k rounds, per-user salt) is stored in `server/data/admin.json`.
 - Sign-in sets an HttpOnly session cookie for 8 hours. Five wrong passwords from the same IP locks sign-in for 10 minutes.
 - Every admin API call is checked on the server, not in the page: `/api/admin/questions` returns 401 without a valid session.
 - Edit the questions the game deals: write the question, give two to four choices, pick the correct one. Add, delete and reorder freely, then Save. The game reads the bank on every new round, so changes apply to the next game without a restart.
@@ -82,7 +82,7 @@ flutter build web --release
 
 ## Notes
 
-Rooms live in memory and expire after 2 hours without activity, so a server restart clears them. Players have no accounts. The only stored data is the admin password hash and the question bank, both in `server/data/` (git-ignored).
+Rooms live in memory and expire after 2 hours without activity, so a server restart clears them. Starting a game is limited to 20 per address every 10 minutes, so one script cannot fill the server with rooms. Players have no accounts. The only stored data is the admin password hash and the question bank, both in `server/data/` (git-ignored).
 
 ## Tests
 

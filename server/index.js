@@ -66,6 +66,29 @@ function readBody(req) {
   });
 }
 
+// The address the proxy appended. A caller can type anything into x-forwarded-for, and
+// the proxy puts the real address at the end, so only the last entry is used.
+function clientIp(req) {
+  const parts = String(req.headers['x-forwarded-for'] || '').split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length) return parts[parts.length - 1];
+  return req.socket.remoteAddress || '';
+}
+
+// Creating a room is cheap for a player and costs the server memory, so it is limited
+// per address: enough for a group playing together, not enough to fill the process.
+const createHits = new Map();
+function allowCreate(ip, limit = 20, windowMs = 10 * 60 * 1000) {
+  const now = Date.now();
+  const list = (createHits.get(ip) || []).filter((t) => now - t < windowMs);
+  if (list.length >= limit) { createHits.set(ip, list); return false; }
+  list.push(now);
+  createHits.set(ip, list);
+  if (createHits.size > 5000) {
+    for (const [key, times] of createHits) if (!times.length || now - times[times.length - 1] > windowMs) createHits.delete(key);
+  }
+  return true;
+}
+
 function cleanup(now) {
   for (const [code, room] of rooms) if (now - room.touchedAt > ROOM_TTL_MS) rooms.delete(code);
   for (const [code, g] of carRooms) if (now - g.touchedAt > ROOM_TTL_MS) { carRooms.delete(code); carClients.delete(code); }
@@ -77,10 +100,14 @@ async function handleAdmin(req, res, url) {
   const p = url.pathname;
   if (p === '/api/admin/state') return send(res, 200, { passwordSet: adminAuth.isSet(), authed: adminAuth.authed(req) });
   if (p === '/api/admin/login') {
-    const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+    const ip = clientIp(req);
     if (adminAuth.tooMany(ip)) return send(res, 429, { error: 'Too many attempts. Wait 10 minutes.' });
     const b = await readBody(req);
     if (!adminAuth.isSet()) {
+      // A fresh deployment: the first password only counts with ADMIN_SETUP_TOKEN.
+      if (!adminAuth.setupTokenOk(b.setup_token)) {
+        return send(res, 403, { error: 'This deployment has no admin yet. Set ADMIN_SETUP_TOKEN and enter it to create one.' });
+      }
       const err = adminAuth.setPassword(String(b.password || ''));
       if (err) return send(res, 400, { error: err });
     } else if (!adminAuth.passwordOk(b.password)) {
@@ -124,6 +151,7 @@ async function handleApi(req, res, url) {
   if (parts[1] !== 'rooms') return send(res, 404, { error: 'Not found' });
 
   if (parts.length === 2 && req.method === 'POST') {
+    if (!allowCreate(clientIp(req))) return send(res, 429, { error: 'Too many games started. Try again later.' });
     const body = await readBody(req);
     const code = game.makeCode(rooms);
     const room = game.createRoom(code, body.name, now);
@@ -162,6 +190,9 @@ async function handleApi(req, res, url) {
 // connection comes back.
 async function handleSolo(req, res, parts, now) {
   if (parts[2] === 'results' && req.method === 'POST') {
+    if (!allowCreate('solo:' + clientIp(req), 60, 10 * 60 * 1000)) {
+      return send(res, 429, { error: 'Too many results sent. Try again later.' });
+    }
     const body = await readBody(req);
     if (!Array.isArray(body.results)) throw new game.GameError('results must be a list');
     const accepted = solo.addResults(body.results, now);
@@ -175,6 +206,7 @@ async function handleSolo(req, res, parts, now) {
 
 async function handleCars(req, res, url, parts, now) {
   if (parts.length === 2 && req.method === 'POST') {
+    if (!allowCreate(clientIp(req))) return send(res, 429, { error: 'Too many games started. Try again later.' });
     const body = await readBody(req);
     const code = game.makeCode(carRooms);
     const r = cars.createCars(code, body.name, now);
@@ -237,6 +269,7 @@ function startTicker() {
 
 async function handleXo(req, res, url, parts, now) {
   if (parts.length === 2 && req.method === 'POST') {
+    if (!allowCreate(clientIp(req))) return send(res, 429, { error: 'Too many games started. Try again later.' });
     const body = await readBody(req);
     const code = game.makeCode(xoRooms);
     const g = xo.createXo(code, body.name, now);

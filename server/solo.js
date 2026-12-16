@@ -7,6 +7,13 @@
 
 const MAX_RESULTS = 5000;
 
+// A correct answer is worth 100 points plus up to 50 for speed (see soloPoints in
+// lib/solo.dart), so a real round of `correct` answers scores between those bounds. The
+// server cannot replay a game played offline, so this is what keeps an invented score off
+// the leaderboard.
+const MIN_POINTS_PER_CORRECT = 100;
+const MAX_POINTS_PER_CORRECT = 150;
+
 const results = new Map(); // id -> record, for de-duplication
 const bestByName = new Map(); // name -> best record
 
@@ -42,6 +49,7 @@ function addResults(list, now = Date.now()) {
     const total = cleanInt(raw.total, 1000);
     if (score === null || correct === null || total === null) continue;
     if (total < 1 || correct > total) continue;
+    if (score < correct * MIN_POINTS_PER_CORRECT || score > correct * MAX_POINTS_PER_CORRECT) continue;
     const id = String(raw.id || '').slice(0, 64) || `s${now}-${accepted}`;
     if (results.has(id)) continue;
     const at = cleanTime(raw.at, now);

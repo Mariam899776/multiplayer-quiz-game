@@ -43,7 +43,7 @@ test('junk results are skipped, good ones still land', () => {
 
 test('names are trimmed and capped', () => {
   solo.reset();
-  solo.addResults([{ id: 'n1', name: '   a   very   long   name   here   ', score: 10, correct: 1, total: 1 }]);
+  solo.addResults([{ id: 'n1', name: '   a   very   long   name   here   ', score: 120, correct: 1, total: 1 }]);
   const name = solo.leaderboard()[0].name;
   assert.equal(name.length, 16);
   assert.ok(!name.includes('  '));
@@ -76,4 +76,20 @@ test('offline results post over HTTP', async () => {
   } finally {
     server.close();
   }
+});
+
+test('a score that the game cannot produce is refused', () => {
+  solo.reset();
+  const accepted = solo.addResults([
+    { id: 'fake-1', name: 'Cheater', score: 99999, correct: 1, total: 10 }, // 99999 for one answer
+    { id: 'fake-2', name: 'Cheater', score: 50, correct: 2, total: 10 },     // below the minimum
+    { id: 'real-1', name: 'Mona', score: 300, correct: 2, total: 10 },       // 100-150 each
+  ]);
+  assert.equal(accepted, 1);
+  assert.equal(solo.leaderboard()[0].name, 'Mona');
+});
+
+test('an empty round is still allowed', () => {
+  solo.reset();
+  assert.equal(solo.addResults([{ id: 'zero', name: 'Ali', score: 0, correct: 0, total: 5 }]), 1);
 });

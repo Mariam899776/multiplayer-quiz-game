@@ -26,7 +26,8 @@ async function boot() {
   const s = await api('/api/admin/state');
   if (!s.passwordSet) {
     $('loginTitle').textContent = 'First time: choose a password';
-    $('loginHint').textContent = 'The first password you set opens this page from now on.';
+    $('loginHint').textContent = 'This deployment needs its ADMIN_SETUP_TOKEN, and the password you set opens this page from now on.';
+    $('setupRow').classList.remove('hidden');
   }
   if (s.authed) return open();
   $('loginForm').classList.remove('hidden');
@@ -36,7 +37,7 @@ $('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   $('loginErr').textContent = '';
   try {
-    await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('password').value }) });
+    await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: $('password').value, setup_token: ($('setupToken') || {}).value || '' }) });
     $('password').value = '';
     open();
   } catch (err) { $('loginErr').textContent = err.message; }
