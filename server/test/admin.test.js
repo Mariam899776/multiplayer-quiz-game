@@ -26,25 +26,28 @@ function post(base, path, body) {
   });
 }
 
-test('the first admin password needs the setup token', async () => {
+test('a caller from this machine creates the first password with no token', async () => {
   await withServer(async (base) => {
-    const noToken = await post(base, '/api/admin/login', { password: 'owner-password' });
-    assert.equal(noToken.status, 403);
-
-    const wrongToken = await post(base, '/api/admin/login', { password: 'owner-password', setup_token: 'nope' });
-    assert.equal(wrongToken.status, 403);
-
     const state = await (await fetch(base + '/api/admin/state')).json();
     assert.equal(state.passwordSet, false);
 
-    const ok = await post(base, '/api/admin/login', { password: 'owner-password', setup_token: 'test-setup-token' });
+    const ok = await post(base, '/api/admin/login', { password: 'owner-password' });
     assert.equal(ok.status, 200);
     assert.ok(ok.headers.get('set-cookie').includes('qz_admin='));
 
-    // Now that a password exists, the token is no longer part of the login.
+    // Now that a password exists, nothing about the token is asked again.
     const login = await post(base, '/api/admin/login', { password: 'owner-password' });
     assert.equal(login.status, 200);
   });
+});
+
+test('a caller from anywhere else needs the setup token', () => {
+  const { setupAllowed } = require('../admin-auth');
+  assert.equal(setupAllowed('127.0.0.1', ''), true);
+  assert.equal(setupAllowed('::ffff:127.0.0.1', ''), true);
+  assert.equal(setupAllowed('203.0.113.9', ''), false);
+  assert.equal(setupAllowed('203.0.113.9', 'wrong'), false);
+  assert.equal(setupAllowed('203.0.113.9', 'test-setup-token'), true);
 });
 
 test('starting games is limited per address', async () => {

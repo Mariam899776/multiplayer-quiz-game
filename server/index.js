@@ -105,7 +105,7 @@ async function handleAdmin(req, res, url) {
     const b = await readBody(req);
     if (!adminAuth.isSet()) {
       // A fresh deployment: the first password only counts with ADMIN_SETUP_TOKEN.
-      if (!adminAuth.setupTokenOk(b.setup_token)) {
+      if (!adminAuth.setupAllowed(clientIp(req), b.setup_token)) {
         return send(res, 403, { error: 'This deployment has no admin yet. Set ADMIN_SETUP_TOKEN and enter it to create one.' });
       }
       const err = adminAuth.setPassword(String(b.password || ''));

@@ -48,6 +48,15 @@ function setupTokenOk(given) {
   return crypto.timingSafeEqual(a, b);
 }
 
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+// A request from this machine may create the first password with no setup, so a clone run
+// locally works out of the box; anything else needs ADMIN_SETUP_TOKEN.
+function setupAllowed(ip, given) {
+  if (LOOPBACK.has(String(ip || ''))) return true;
+  return setupTokenOk(given);
+}
+
 function tooMany(ip) {
   const now = Date.now();
   const list = (attempts.get(ip) || []).filter((t) => now - t < 10 * 60 * 1000);
@@ -74,4 +83,4 @@ function authed(req) {
 function logout(req) { const t = tokenOf(req); if (t) sessions.delete(t); }
 
 module.exports = {
-  setupTokenOk, isSet, setPassword, passwordOk, tooMany, issue, cookie, authed, logout };
+  setupAllowed, setupTokenOk, isSet, setPassword, passwordOk, tooMany, issue, cookie, authed, logout };
