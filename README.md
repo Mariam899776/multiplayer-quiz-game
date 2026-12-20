@@ -21,6 +21,7 @@ Built with **Flutter (Dart)** for the app and a small **Node.js** server for the
 - `server/cars.js` the car game rules and physics (covered by tests). The page is `server/public/cars/index.html`.
 - `server/xo.js` the XO rules (turns, win and draw detection, rematch), covered by tests.
 - `server/questions.js` the question bank (53 Arabic questions including 23 about flags, easy to extend).
+- `server/store.js` where the question bank and the admin password are kept: a Postgres database when `DATABASE_URL` is set, the JSON files under `data/` otherwise.
 
 ## API
 

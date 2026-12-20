@@ -108,7 +108,7 @@ async function handleAdmin(req, res, url) {
       if (!adminAuth.setupAllowed(clientIp(req), b.setup_token)) {
         return send(res, 403, { error: 'This deployment has no admin yet. Set ADMIN_SETUP_TOKEN and enter it to create one.' });
       }
-      const err = adminAuth.setPassword(String(b.password || ''));
+      const err = await adminAuth.setPassword(String(b.password || ''));
       if (err) return send(res, 400, { error: err });
     } else if (!adminAuth.passwordOk(b.password)) {
       return send(res, 401, { error: 'Wrong password.' });
@@ -127,7 +127,7 @@ async function handleAdmin(req, res, url) {
     const b = await readBody(req);
     const { errors, rows } = qbank.validate(b.questions);
     if (errors.length) return send(res, 400, { errors });
-    return send(res, 200, { questions: qbank.save(rows) });
+    return send(res, 200, { questions: await qbank.save(rows) });
   }
   return send(res, 404, { error: 'Not found.' });
 }
@@ -385,7 +385,10 @@ function createServer() {
 
 if (require.main === module) {
   const port = process.env.PORT || 3000;
-  createServer().listen(port, () => console.log('Quiz Duel server on :' + port));
+  // Fill the caches from the database (or the files) before the first request.
+  Promise.all([qbank.warm(), adminAuth.warm()])
+    .catch((e) => console.error('could not load saved data:', e.message))
+    .finally(() => createServer().listen(port, () => console.log('Quiz Duel server on :' + port)));
 }
 
 module.exports = { createServer };

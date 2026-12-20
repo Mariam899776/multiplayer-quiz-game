@@ -3,11 +3,14 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const store = require('./store');
 
 const FILE = process.env.QUESTIONS_FILE || path.join(__dirname, '..', 'data', 'questions.json');
 const SEED = require('./questions');
 
 let bank = null;
+
+function seeded() { return SEED.map((q) => ({ q: q.q, c: q.c.slice(), a: q.a })); }
 
 function load() {
   if (bank) return bank;
@@ -15,22 +18,23 @@ function load() {
     const rows = JSON.parse(fs.readFileSync(FILE, 'utf8'));
     if (Array.isArray(rows) && rows.length) bank = rows;
   } catch { /* first run */ }
-  if (!bank) { bank = SEED.map((q) => ({ q: q.q, c: q.c.slice(), a: q.a })); }
+  if (!bank) bank = seeded();
+  return bank;
+}
+
+// Fill the cache from the database (or the file) once, before the server starts serving.
+async function warm() {
+  if (bank) return bank;
+  const rows = await store.loadQuestions();
+  bank = Array.isArray(rows) && rows.length ? rows : seeded();
   return bank;
 }
 
 function list() { return load().map((q) => ({ q: q.q, c: q.c.slice(), a: q.a })); }
 
-function save(rows) {
+async function save(rows) {
+  await store.saveQuestions(rows);
   bank = rows;
-  try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    const tmp = FILE + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(rows, null, 1));
-    fs.renameSync(tmp, FILE);
-  } catch (e) {
-    console.error('could not save questions:', e.message);
-  }
   return list();
 }
 
@@ -55,4 +59,4 @@ function validate(input) {
   return { errors, rows };
 }
 
-module.exports = { list, save, validate };
+module.exports = { list, save, warm, validate };

@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const store = require('./store');
 
 const DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
 const FILE = path.join(DIR, 'admin.json');
@@ -10,8 +11,16 @@ const HOURS = 12;
 const sessions = new Map();
 const attempts = new Map();
 
-function readSaved() { try { return JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { return {}; } }
-function writeSaved(obj) { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(FILE, JSON.stringify(obj)); }
+let cached = null;
+function readSaved() {
+  if (cached) return cached;
+  try { cached = JSON.parse(fs.readFileSync(FILE, 'utf8')) || {}; } catch { cached = {}; }
+  return cached;
+}
+function writeSaved(obj) { cached = obj; }
+
+// Load the saved hash once at start-up, from the database when there is one.
+async function warm() { if (!cached) cached = (await store.loadSettings()) || {}; return cached; }
 
 function hash(password, salt) {
   const s = salt || crypto.randomBytes(16).toString('hex');
@@ -19,10 +28,12 @@ function hash(password, salt) {
 }
 function isSet() { return Boolean(process.env.ADMIN_PASSWORD) || Boolean(readSaved().hash); }
 
-function setPassword(password) {
+async function setPassword(password) {
   if (typeof password !== 'string' || password.length < 6) return 'The password needs at least 6 characters.';
   const { salt, hash: h } = hash(password);
-  writeSaved({ salt, hash: h, setAt: new Date().toISOString() });
+  const saved = { salt, hash: h, setAt: new Date().toISOString() };
+  writeSaved(saved);
+  await store.saveSettings(saved);
   return null;
 }
 function passwordOk(password) {
@@ -83,4 +94,4 @@ function authed(req) {
 function logout(req) { const t = tokenOf(req); if (t) sessions.delete(t); }
 
 module.exports = {
-  setupAllowed, setupTokenOk, isSet, setPassword, passwordOk, tooMany, issue, cookie, authed, logout };
+  warm, setupAllowed, setupTokenOk, isSet, setPassword, passwordOk, tooMany, issue, cookie, authed, logout };
