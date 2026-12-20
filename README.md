@@ -44,6 +44,8 @@ Built with **Flutter (Dart)** for the app and a small **Node.js** server for the
 
 `/admin` is the question bank editor. It needs a password:
 
+> **Note on the live build.** The deployment at quiz-duel-production.up.railway.app is older than this admin page: `/admin` there returns a 404, and so does `/api/admin/state`. The admin runs on a local copy — start the server as below and open http://localhost:3000/admin. Redeploying would put it online, but the Railway credit on this account is kept for another project, so the live build is left as it is.
+
 ```
 cd server
 ADMIN_PASSWORD=choose-a-password npm start
